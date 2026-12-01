@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Das Geburtstagsparadoxon</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: fröhlich, klar, schülergerecht – wie ein Arbeitsblatt, das zur Party einlädt
+   IDEA: eine Geburtstagseinladung mit Wimpelkette, in der man rechnet und experimentiert
+   PICTURE: Baumdiagramm und das wachsende P(n)-Diagramm sind die Bilder, oben Wimpel + Luftballons
+   COLOUR and TYPE: Himbeere dominant, Petrol als Gegenfarbe, Kerzen-Gold als Akzent; Baloo 2 + Nunito
+   LAYOUT: Kopf mit Girlande, klebende Steuerleiste (n + Ergebnis), darunter Karten: Baum, Rechnung, Diagramm, Experiment */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#1b0f20);--card:light-dark(#fff3f7,#29172f);--ink:light-dark(#2a1430,#fbeef4);--mute:light-dark(#6d5a72,#c9b3cf);
+--rasp:light-dark(#c92a62,#ff6f9c);--teal:light-dark(#137a7a,#4fd1c5);--gold:light-dark(#e09a00,#ffc94d);--line:light-dark(#ecd3de,#4a3150)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,6vw,52px);font-weight:800}
+h2{font-size:clamp(24px,3.4vw,32px);font-weight:800;margin-bottom:6px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 max(4vw,14px)}
+header{background:var(--rasp);color:#fff;position:relative;overflow:hidden}
+header .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center;padding-block:54px 30px}
+header p{max-width:62ch;margin:10px 0 0;font-size:17px}
+.garland{position:absolute;top:0;left:0;width:100%;height:46px}
+.balloons{width:150px;height:170px}
+@media(max-width:600px){.balloons{display:none}header .wrap{grid-template-columns:1fr}}
+.bar{background:var(--bg);border-bottom:2px solid var(--line);z-index:5}
+@media(min-width:600px) and (min-height:720px){.bar{position:sticky;top:0}}
+.bar .wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px 28px;padding-block:14px;align-items:center}
+@media(max-width:760px){.bar .wrap{grid-template-columns:1fr}}
+.nrow{display:flex;align-items:center;gap:10px}
+.nbig{font-family:"Baloo 2";font-weight:800;font-size:40px;line-height:1;color:var(--teal);white-space:nowrap;min-width:3.6em}
+.nbig small{font-size:16px;color:var(--mute);font-family:Nunito;font-weight:700;display:block}
+input[type=range]{flex:1;accent-color:var(--rasp);height:44px;cursor:pointer}
+button{font:800 15px Nunito,sans-serif;border:2px solid var(--rasp);background:transparent;color:var(--rasp);border-radius:12px;min-height:44px;min-width:44px;padding:0 12px;cursor:pointer}
+button:hover{background:var(--card)}button.on,button.fill{background:var(--rasp);color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center;font-size:14px;color:var(--mute)}
+.presets button{min-height:36px;font-size:14px;padding:0 10px}
+.res{background:var(--card);border-radius:18px;padding:12px 16px}
+.res .lab{font-size:14px;color:var(--mute);font-weight:700}
+.res .val{font-family:"Baloo 2";font-weight:800;font-size:clamp(34px,5vw,46px);line-height:1.05;color:var(--rasp);white-space:nowrap}
+.meter{height:12px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:6px}
+.meter i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--rasp));transition:width .25s}
+main .wrap{display:grid;gap:22px;padding-block:26px 50px}
+.card{background:var(--card);border-radius:22px;padding:clamp(16px,3vw,28px)}
+.card>p{margin:4px 0 12px;max-width:72ch}
+.mute{color:var(--mute);font-size:14.5px}
+.fig{position:relative;min-height:290px;background:var(--bg);border-radius:14px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+#chartFig{min-height:360px}
+.eq{display:flex;flex-wrap:wrap;align-items:center;gap:.35em;font-size:18px;margin:10px 0;line-height:2}
+.fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1.25;margin:0 .1em}
+.fr>span:first-child{border-bottom:2px solid currentColor;padding:0 .25em}
+.fr>span{white-space:nowrap}
+.hl{color:var(--rasp);font-weight:800}.tl{color:var(--teal);font-weight:800}
+s{color:var(--mute);text-decoration-color:var(--rasp);text-decoration-thickness:2px}
+.box{background:var(--bg);border-radius:14px;padding:12px 16px;margin-top:10px;overflow-x:auto}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{background:var(--bg);border:1.5px solid var(--line);border-radius:999px;padding:2px 10px;font-size:13.5px;white-space:nowrap}
+.chip.m{background:var(--rasp);border-color:var(--rasp);color:#fff;font-weight:800}
+.stat{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:10px;font-weight:700}
+.msg{font-weight:800;font-size:18px;margin-top:8px}
+footer{color:var(--mute);font-size:14px;text-align:center;padding:0 16px 30px}
+@media(prefers-reduced-motion:reduce){.meter i{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <svg class="garland" viewBox="0 0 100 46" preserveAspectRatio="none" aria-hidden="true"><defs>
+    <pattern id="pen" width="60" height="46" patternUnits="userSpaceOnUse">
+      <path d="M0 6 Q30 14 60 6" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.5"/>
+      <path d="M6 8 L22 11 L14 36Z" fill="#ffc94d"/><path d="M36 11 L52 8 L44 34Z" fill="#4fd1c5"/>
+    </pattern></defs><rect width="100%" height="46" fill="url(#pen)"/></svg>
+  <div class="wrap">
+    <div>
+      <h1>Das Geburtstags&shy;paradoxon</h1>
+      <p>Wie groß ist die Wahrscheinlichkeit, dass in einer Gruppe von <b>n</b> Personen <b>mindestens zwei am selben Tag</b> Geburtstag haben? Schätze zuerst – und schieb dann den Regler!</p>
+    </div>
+    <svg class="balloons" viewBox="0 0 150 170" aria-hidden="true"><defs>
+      <radialGradient id="g1" cx=".35" cy=".3" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset=".35" stop-color="#ffc94d"/><stop offset="1" stop-color="#d99000"/></radialGradient>
+      <radialGradient id="g2" cx=".35" cy=".3" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset=".35" stop-color="#4fd1c5"/><stop offset="1" stop-color="#16857c"/></radialGradient>
+      <radialGradient id="g3" cx=".35" cy=".3" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset=".35" stop-color="#ffffff"/><stop offset="1" stop-color="#f3c6d6"/></radialGradient></defs>
+      <path d="M45 78 Q60 120 78 165 M100 70 Q90 120 78 165 M75 52 Q80 110 78 165" stroke="#fff" stroke-opacity=".75" fill="none" stroke-width="1.4"/>
+      <ellipse cx="45" cy="50" rx="27" ry="32" fill="url(#g1)"/><ellipse cx="102" cy="44" rx="27" ry="32" fill="url(#g2)"/><ellipse cx="74" cy="28" rx="24" ry="28" fill="url(#g3)"/>
+    </svg>
+  </div>
+</header>
+
+<div class="bar"><div class="wrap">
+  <div>
+    <div class="nrow">
+      <div class="nbig" aria-live="polite"><small>Personen</small>n = <span id="nOut">1</span></div>
+      <button id="minus" aria-label="eine Person weniger">−</button>
+      <input id="n" type="range" min="1" max="100" value="1" aria-label="Anzahl der Personen n">
+      <button id="plus" aria-label="eine Person mehr">+</button>
+    </div>
+    <div class="presets">Schnellwahl: <span id="presets"></span></div>
+  </div>
+  <div class="res">
+    <div class="lab">P(mindestens zwei am selben Tag)</div>
+    <div class="val" id="pBig">0,0 %</div>
+    <div class="meter"><i id="meter" style="width:0%"></i></div>
+  </div>
+</div></div>
+
+<main><div class="wrap">
+  <section class="card">
+    <h2>Das Baumdiagramm</h2>
+    <p>Die Personen kommen nacheinander dazu. Es reicht, den Pfad <span class="tl">„alle haben verschiedene Tage“</span> zu verfolgen – jeder Abzweig nach unten heißt: <span class="hl">Treffer, ein Tag ist doppelt</span>.</p>
+    <div class="fig" id="treeFig"><svg id="tree" role="img" aria-label="Baumdiagramm des Geburtstagsproblems"></svg></div>
+    <p class="mute" id="treeNote" style="margin-top:10px"></p>
+  </section>
+
+  <section class="card">
+    <h2>Die Rechnung</h2>
+    <p>Mit der Pfadregel multiplizieren wir die Wahrscheinlichkeiten entlang des oberen Pfades. Das Gegenereignis liefert dann das Ergebnis.</p>
+    <div class="box" id="calc"></div>
+    <div class="tools" style="margin-top:14px"><button id="factBtn" aria-pressed="false">Berechnung mit Fakultäten einblenden</button></div>
+    <div class="box" id="fact" hidden></div>
+  </section>
+
+  <section class="card">
+    <h2>P in Abhängigkeit von n</h2>
+    <p>Jedes Mal, wenn du den Regler bewegst, kommt ein Punkt dazu. Ab welchem n liegt die Wahrscheinlichkeit über 50 %?</p>
+    <div class="tools">
+      <button id="curveBtn" aria-pressed="false">Kurve einblenden</button>
+      <button id="clearBtn">Punkte löschen</button>
+      <span class="mute" id="ptCount"></span>
+    </div>
+    <div class="fig" id="chartFig"><svg id="chart" role="img" aria-label="Diagramm: Wahrscheinlichkeit P über der Personenzahl n"></svg></div>
+  </section>
+
+  <section class="card">
+    <h2>Probier's aus: Zufallsgruppe</h2>
+    <p>Lose eine Gruppe mit <b id="nExp">1</b> zufälligen Geburtstagen aus. Nach vielen Versuchen sollte die relative Häufigkeit nahe an der berechneten Wahrscheinlichkeit liegen.</p>
+    <div class="tools"><button class="fill" id="oneBtn">Gruppe auslosen</button><button id="hundredBtn">100 × auslosen</button><button id="resetExp">Zähler zurücksetzen</button></div>
+    <div class="msg" id="expMsg"></div>
+    <div class="chips" id="chips"></div>
+    <div class="stat" id="expStat"></div>
+  </section>
+</div></main>
+<footer>Annahmen: 365 gleich wahrscheinliche Tage, keine Schaltjahre, keine Zwillinge. Ab n = 366 ist ein gemeinsamer Geburtstag sicher (Schubfachprinzip).</footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const NS='http://www.w3.org/2000/svg';
+const NMAX=100;
+let n=1, showFact=false, showCurve=false;
+const visited=new Set([1]);
+let trials=0,hits=0;
+
+const pDiff=m=>{let p=1;for(let k=0;k<m;k++)p*=(365-k)/365;return p};
+const de=(x,d)=>x.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
+function fmtP(x){
+  if(x>0&&x<1e-4){const e=Math.floor(Math.log10(x));return de(x/10**e,2)+' · 10<sup>'+e+'</sup>'}
+  for(let d=4;d<=10;d++){const s=de(x,d);if(x===0||x===1||(!/^1,0+$/.test(s)&&!/^0,0+$/.test(s)))return s}
+  return de(x,10);
+}
+function fmtPct(x){const v=x*100;if(x<1&&de(v,1)==='100,0')return '> 99,9 %';return de(v,1)+' %'}
+const fr=(a,b)=>`<span class="fr"><span>${a}</span><span>${b}</span></span>`;
+
+/* ---------- presets ---------- */
+$('presets').innerHTML=[10,23,30,41,57,70].map(v=>`<button data-n="${v}">${v}</button>`).join('');
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setN(+b.dataset.n)});
+
+function setN(v){
+  n=Math.max(1,Math.min(NMAX,v));$('n').value=n;visited.add(n);
+  trials=0;hits=0;$('chips').innerHTML='';$('expMsg').textContent='';
+  render();
+}
+$('n').addEventListener('input',e=>setN(+e.target.value));
+$('minus').addEventListener('click',()=>setN(n-1));
+$('plus').addEventListener('click',()=>setN(n+1));
+
+/* ---------- tree ---------- */
+const tree=$('tree');
+function drawTree(){
+  const W=tree.clientWidth,H=tree.clientHeight;if(!W)return;
+  const cols=W>=820?6:W>=600?5:4;
+  let levels=[];
+  if(n<=cols){for(let k=1;k<=n;k++)levels.push(k)}
+  else{for(let k=1;k<=cols-2;k++)levels.push(k);levels.push('…');levels.push(n)}
+  const endW=W<520?92:128, x0=28, yM=70, yL=H-52;
+  const step=(W-x0-endW-14)/levels.length;
+  let s='';const r=W<520?14:17;
+  const lbl=(x,y,t,c,anchor='middle')=>`<text x="${x}" y="${y}" text-anchor="${anchor}" fill="${c}" font-weight="800" font-size="${W<520?12.5:14.5}" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">${t}</text>`;
+  let px=x0;
+  s+=`<circle cx="${x0}" cy="${yM}" r="6" fill="var(--ink)"/>`+lbl(x0,yM-16,'Start','var(--mute)');
+  let parts=[];
+  levels.forEach((k,i)=>{
+    const x=x0+step*(i+1);
+    if(k==='…'){
+      parts.push(`<line x1="${px}" y1="${yM}" x2="${x}" y2="${yM}" stroke="var(--teal)" stroke-width="3" stroke-dasharray="4 7"/>`);
+      parts.push(`<line x1="${px}" y1="${yM}" x2="${x}" y2="${yL}" stroke="var(--rasp)" stroke-width="2" stroke-dasharray="4 7" opacity=".6"/>`);
+      parts.push(`<text x="${x}" y="${yM+8}" text-anchor="middle" font-size="26" font-weight="800" fill="var(--teal)">…</text>`);
+      parts.push(`<text x="${x}" y="${yL+8}" text-anchor="middle" font-size="26" font-weight="800" fill="var(--rasp)">…</text>`);
+    }else{
+      parts.push(`<line x1="${px}" y1="${yM}" x2="${x-r}" y2="${yM}" stroke="var(--teal)" stroke-width="3"/>`);
+      parts.push(lbl((px+x)/2,yM-12,`${366-k}/365`,'var(--teal)'));
+      if(k>1){
+        parts.push(`<line x1="${px}" y1="${yM}" x2="${x}" y2="${yL-14}" stroke="var(--rasp)" stroke-width="2"/>`);
+        const mx=px+(x-px)*.55, my=yM+(yL-14-yM)*.55;
+        parts.push(lbl(mx-6,my,`${k-1}/365`,'var(--rasp)','end'));
+        const bw=W<520?54:70;
+        parts.push(`<rect x="${x-bw/2}" y="${yL-14}" width="${bw}" height="28" rx="14" fill="var(--rasp)"/>`);
+        parts.push(`<text x="${x}" y="${yL+5}" text-anchor="middle" fill="#fff" font-weight="800" font-size="${W<520?12:13.5}">Treffer</text>`);
+      }
+      parts.push(`<circle cx="${x}" cy="${yM}" r="${r}" fill="var(--teal)"/><text x="${x}" y="${yM+5}" text-anchor="middle" fill="#fff" font-weight="800" font-size="${W<520?12:14}">P${k}</text>`);
+    }
+    px=x;
+  });
+  s+=parts.join('');
+  // end box
+  const ex=px+r+10, ew=W-ex-6;
+  s+=`<line x1="${px+r}" y1="${yM}" x2="${ex}" y2="${yM}" stroke="var(--teal)" stroke-width="3"/>`;
+  s+=`<rect x="${ex}" y="${yM-32}" width="${ew}" height="64" rx="14" fill="none" stroke="var(--teal)" stroke-width="2.5"/>`;
+  s+=`<text x="${ex+ew/2}" y="${yM-10}" text-anchor="middle" fill="var(--teal)" font-weight="800" font-size="${W<520?12:13.5}">alle ${n}</text>`;
+  s+=`<text x="${ex+ew/2}" y="${yM+6}" text-anchor="middle" fill="var(--teal)" font-weight="800" font-size="${W<520?12:13.5}">verschieden</text>`;
+  s+=`<text x="${ex+ew/2}" y="${yM+24}" text-anchor="middle" fill="var(--ink)" font-weight="800" font-size="${W<520?12:13.5}">≈ ${fmtP(pDiff(n)).replace(/<[^>]+>/g,'')}</text>`;
+  tree.innerHTML=s;
+  $('treeNote').innerHTML=`P<i>k</i> = Person <i>k</i> hat einen noch freien Tag. Für Person <i>k</i> sind schon <i>k</i>−1 Tage belegt, also bleiben 365−(<i>k</i>−1) freie Tage. `+
+    (n>1?`Alle <span class="hl">Treffer</span>-Äste zusammen ergeben <span class="hl">P(mind. zwei gleich) ≈ ${fmtPct(1-pDiff(n))}</span>.`:'Bei nur einer Person kann es keinen gemeinsamen Geburtstag geben.');
+}
+const roT=new ResizeObserver(drawTree);roT.observe(tree);
+
+/* ---------- calculation ---------- */
+function drawCalc(){
+  const pd=pDiff(n),pa=1-pd;
+  let f=[];
+  if(n<=6){for(let k=1;k<=n;k++)f.push(fr(366-k,365))}
+  else{for(let k=1;k<=3;k++)f.push(fr(366-k,365));f.push('…');f.push(fr(367-n,365));f.push(fr(366-n,365))}
+  let num;
+  if(n<=5){num=[];for(let k=1;k<=n;k++)num.push(366-k);num=num.join(' · ')}
+  else num=`365 · 364 · 363 · … · ${366-n}`;
+  $('calc').innerHTML=
+   `<div class="eq"><span class="tl">P(alle verschieden)</span> = ${f.join(' · ')}</div>`+
+   `<div class="eq">= ${fr(num,`365<sup>${n}</sup>`)} ≈ <b class="tl">${fmtP(pd)}</b></div>`+
+   `<div class="eq" style="margin-top:14px"><span class="hl">P(mind. zwei gleich)</span> = 1 − P(alle verschieden) ≈ 1 − ${fmtP(pd)} ≈ <b class="hl">${fmtP(pa)}</b> = <b class="hl">${fmtPct(pa)}</b></div>`+
+   `<p class="mute" style="margin:6px 0 0">Der letzte Faktor ist ${fr(366-n,365)}, denn für Person ${n} sind schon ${n-1} Tage vergeben: 365 − ${n-1} = ${366-n}.</p>`;
+  const r=365-n;
+  let lg=0;for(let k=2;k<=365;k++)lg+=Math.log10(k);
+  const e=Math.floor(lg);
+  const tail=r>=3?`${r} · ${r-1} · … · 1`:r===2?'2 · 1':r===1?'1':'';
+  $('fact').innerHTML=
+   `<div class="eq"><span class="tl">P(alle verschieden)</span> = ${fr('365!',`(365 − ${n})! · 365<sup>${n}</sup>`)} = ${fr('365!',`${r}! · 365<sup>${n}</sup>`)}</div>`+
+   `<p style="margin:8px 0">Warum? Der Zähler 365 · 364 · … · ${366-n} ist ein „abgeschnittenes“ 365!. Teilt man 365! durch ${r}!, kürzt sich genau der Rest weg:</p>`+
+   `<div class="eq">${fr('365!',r+'!')} = ${fr(`365 · 364 · … · ${366-n}${tail?' · <s>'+tail+'</s>':''}`, tail?`<s>${tail}</s>`:'1')} = ${n<=5?num:'365 · 364 · … · '+(366-n)}</div>`+
+   `<p class="mute" style="margin:6px 0 0">${r===0?'Beachte: 0! = 1. ':''}Achtung Taschenrechner: 365! ≈ ${de(10**(lg-e),2)} · 10<sup>${e}</sup> ist für die meisten Rechner viel zu groß – deshalb rechnet man besser ohne Fakultäten.</p>`;
+}
+$('factBtn').addEventListener('click',()=>{
+  showFact=!showFact;$('fact').hidden=!showFact;
+  $('factBtn').classList.toggle('on',showFact);$('factBtn').setAttribute('aria-pressed',showFact);
+  $('factBtn').textContent=showFact?'Berechnung mit Fakultäten ausblenden':'Berechnung mit Fakultäten einblenden';
+});
+
+/* ---------- chart ---------- */
+const chart=$('chart');
+function drawChart(){
+  const W=chart.clientWidth,H=chart.clientHeight;if(!W)return;
+  const narrow=W<520,l=narrow?40:52,rr=14,t=16,b=46;
+  const X=v=>l+v/NMAX*(W-l-rr), Y=p=>t+(1-p)*(H-t-b);
+  let s='';
+  for(let i=0;i<=10;i++){const p=i/10,y=Y(p);
+    s+=`<line x1="${l}" x2="${W-rr}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-width="1"/>`;
+    if(!narrow||i%2===0)s+=`<text x="${l-8}" y="${y+4}" text-anchor="end" font-size="13" fill="var(--mute)">${i*10} %</text>`}
+  for(let v=0;v<=NMAX;v+=10){if(narrow&&v%20)continue;const x=X(v);
+    s+=`<line x1="${x}" x2="${x}" y1="${Y(0)}" y2="${Y(0)+5}" stroke="var(--mute)"/><text x="${x}" y="${Y(0)+20}" text-anchor="middle" font-size="13" fill="var(--mute)">${v}</text>`}
+  s+=`<line x1="${l}" x2="${W-rr}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--ink)" stroke-width="1.5"/><line x1="${l}" x2="${l}" y1="${t}" y2="${Y(0)}" stroke="var(--ink)" stroke-width="1.5"/>`;
+  s+=`<line x1="${l}" x2="${W-rr}" y1="${Y(.5)}" y2="${Y(.5)}" stroke="var(--gold)" stroke-width="2" stroke-dasharray="6 5"/>`;
+  s+=`<text x="${W-rr}" y="${Y(0)+40}" text-anchor="end" font-size="13" font-weight="800" fill="var(--ink)">n (Anzahl Personen)</text>`;
+  if(showCurve){
+    let d='';for(let m=1;m<=NMAX;m++)d+=(m===1?'M':'L')+X(m).toFixed(1)+' '+Y(1-pDiff(m)).toFixed(1);
+    s+=`<path d="${d}" fill="none" stroke="var(--teal)" stroke-width="3" stroke-linejoin="round"/>`;
+    s+=`<text x="${X(36)}" y="${Y(.83)}" font-size="14" font-weight="800" fill="var(--teal)" stroke="var(--bg)" stroke-width="5" paint-order="stroke">P(n) = 1 − P(alle verschieden)</text>`;
+  }
+  const pc=1-pDiff(n);
+  s+=`<line x1="${X(n)}" x2="${X(n)}" y1="${Y(pc)}" y2="${Y(0)}" stroke="var(--gold)" stroke-dasharray="3 4"/><line x1="${l}" x2="${X(n)}" y1="${Y(pc)}" y2="${Y(pc)}" stroke="var(--gold)" stroke-dasharray="3 4"/>`;
+  [...visited].forEach(m=>{if(m!==n)s+=`<circle cx="${X(m)}" cy="${Y(1-pDiff(m))}" r="4.5" fill="var(--rasp)"><title>n = ${m}: P ≈ ${fmtPct(1-pDiff(m))}</title></circle>`});
+  s+=`<circle cx="${X(n)}" cy="${Y(pc)}" r="8" fill="var(--gold)" stroke="var(--bg)" stroke-width="2.5"/>`;
+  const tx=X(n)>W-150?X(n)-12:X(n)+12, an=X(n)>W-150?'end':'start';
+  s+=`<text x="${tx}" y="${Math.max(t+12,Y(pc)-12)}" text-anchor="${an}" font-size="14" font-weight="800" fill="var(--ink)" stroke="var(--bg)" stroke-width="5" paint-order="stroke">n = ${n}: ${fmtPct(pc)}</text>`;
+  chart.innerHTML=s;
+  $('ptCount').textContent=visited.size+(visited.size===1?' Punkt':' Punkte');
+}
+const roC=new ResizeObserver(drawChart);roC.observe(chart);
+$('curveBtn').addEventListener('click',()=>{
+  showCurve=!showCurve;$('curveBtn').classList.toggle('on',showCurve);$('curveBtn').setAttribute('aria-pressed',showCurve);
+  $('curveBtn').textContent=showCurve?'Kurve ausblenden':'Kurve einblenden';drawChart();
+});
+$('clearBtn').addEventListener('click',()=>{visited.clear();visited.add(n);drawChart()});
+
+/* ---------- experiment ---------- */
+const dayName=d=>new Date(2025,0,1+d).toLocaleDateString('de-DE',{day:'numeric',month:'short'});
+function draw1(){const a=[];for(let i=0;i<n;i++)a.push(Math.floor(Math.random()*365));return a}
+function countRun(a){const c=new Map();a.forEach(d=>c.set(d,(c.get(d)||0)+1));return c}
+function showRun(a){
+  const c=countRun(a);const dup=[...c].filter(([,v])=>v>1);
+  trials++;if(dup.length)hits++;
+  $('chips').innerHTML=[...a].sort((x,y)=>x-y).map(d=>`<span class="chip${c.get(d)>1?' m':''}">${dayName(d)}</span>`).join('');
+  $('expMsg').innerHTML=dup.length?`<span class="hl">Treffer!</span> Gemeinsamer Geburtstag: ${dup.map(([d,v])=>`${dayName(d)} (${v}×)`).join(', ')}`:'<span class="tl">Kein gemeinsamer Geburtstag</span> in dieser Gruppe.';
+  stat();
+}
+function stat(){
+  $('expStat').innerHTML=trials?`<span>Versuche: ${trials}</span><span>Treffer: ${hits}</span><span>rel. Häufigkeit: <span class="hl">${de(hits/trials*100,1)} %</span></span><span>berechnet: <span class="tl">${fmtPct(1-pDiff(n))}</span></span>`:'';
+}
+$('oneBtn').addEventListener('click',()=>showRun(draw1()));
+$('hundredBtn').addEventListener('click',()=>{for(let i=0;i<99;i++){trials++;const c=countRun(draw1());if([...c.values()].some(v=>v>1))hits++}showRun(draw1())});
+$('resetExp').addEventListener('click',()=>{trials=0;hits=0;$('chips').innerHTML='';$('expMsg').textContent='';stat()});
+
+/* ---------- render ---------- */
+function render(){
+  const pa=1-pDiff(n);
+  $('nOut').textContent=n;$('nExp').textContent=n;
+  $('pBig').textContent=fmtPct(pa);$('meter').style.width=(pa*100)+'%';
+  document.querySelectorAll('#presets button').forEach(b=>b.classList.toggle('on',+b.dataset.n===n));
+  drawTree();drawCalc();drawChart();stat();
+}
+render();
+}
+</script>
+</body>
+</html>

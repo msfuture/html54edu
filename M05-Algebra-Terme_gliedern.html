@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terme gliedern</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday classroom tool, calm and clear for a projector
+   IDEA the Gliederungsbaum drawn on the board, on a faint Christmas tree
+   PICTURE the term large on top, the clickable tree filling the screen below
+   COLOUR white ground, fir green, bauble red, gold for highlights, leaf-green operator blob
+   TYPE Lexend throughout, heavy for the term
+   LAYOUT title + actions on one line, term, slim toolbar, tree; stacks on phones */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1611);--ink:light-dark(#14201a,#eef3ef);--muted:light-dark(#5b6c62,#9db2a5);--green:light-dark(#1b6a38,#64cf88);--red:light-dark(#c4122f,#ff6377);--gold:light-dark(#ffe08a,#665010);--goldk:light-dark(#c99400,#e8b931);--opg:light-dark(#8bd450,#3d8f22);--line:light-dark(#cfdcd3,#2b3c31);--panel:light-dark(#f2f7f3,#15221a);--tree:light-dark(#d7ecce,#183020);--tree2:light-dark(#c6e3ba,#1c3925);--ball:light-dark(#f3c0c0,#4e1c24);--trunk:light-dark(#eadbc4,#352a1e)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Lexend,system-ui,sans-serif;overflow-x:clip}
+.band{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding-top:18px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:clamp(26px,3.2vw,36px);line-height:1.05;letter-spacing:-.02em;font-weight:800;color:var(--green)}
+.acts,.bar,.grp{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:600 15px Lexend,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--green)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--goldk);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default;border-color:var(--line)}
+button.main{background:var(--green);border-color:var(--green);color:var(--bg)}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:41px}
+.seg button[aria-pressed=true]{background:var(--green);color:var(--bg)}
+#inrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:14px;padding-bottom:4px}
+#inp{flex:1 1 280px;font:600 18px Lexend,system-ui,sans-serif;min-height:46px;padding:0 14px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+#err{flex-basis:100%;color:var(--red);font-weight:600;min-height:1.5em;margin:0}
+.term{text-align:center;font-weight:800;font-size:clamp(26px,5vw,58px);line-height:1.5;padding:22px 0 12px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.term .t{border-radius:.18em;cursor:pointer;-webkit-box-decoration-break:clone;box-decoration-break:clone;transition:background .15s}
+.term .op{display:inline-block;min-width:1.15em;margin:0 .14em;text-align:center;border-radius:46% 54% 50% 50%;cursor:pointer}
+.term .op:hover{box-shadow:inset 0 -.08em 0 var(--opg)}
+.term .br{font-weight:700}
+.term .t.hl{background:var(--gold)}
+.term .op.ophl{background:var(--opg)}
+.bar{justify-content:space-between;padding-bottom:10px}
+.treebox{overflow-x:auto;padding-bottom:20px}
+#tree{display:block;width:100%;height:auto;margin:0 auto;max-width:1300px;user-select:none}
+#tree text{font-family:Lexend,system-ui,sans-serif;text-anchor:middle;dominant-baseline:central}
+.edge{stroke:var(--ink);stroke-width:2.2;stroke-linecap:round}
+.edge.dash{stroke:var(--muted);stroke-dasharray:6 7}
+.edge.on{stroke:var(--goldk);stroke-width:4}
+.ehit{stroke:transparent;stroke-width:22;cursor:pointer}
+.part{cursor:pointer}
+.part .hit{fill:transparent}
+.part:hover .hit{fill:color-mix(in srgb,var(--green) 12%,transparent)}
+.part.r text{fill:var(--green);font-weight:700;font-size:21px}
+.part.c text{fill:var(--ink);font-weight:800;font-size:23px}
+.part.q .ph{fill:var(--bg);stroke:var(--muted);stroke-width:1.6;stroke-dasharray:5 4}
+.part.q text{fill:var(--muted);font-weight:700;font-size:20px}
+.selbox{fill:var(--gold)}
+.plus{cursor:pointer}
+.plus circle{fill:var(--bg);stroke:var(--green);stroke-width:2}
+.plus path{stroke:var(--green);stroke-width:2.6;stroke-linecap:round}
+.xt{fill:var(--tree)}
+.xt2{fill:var(--tree2)}
+.xb{fill:var(--ball)}
+.xs{fill:var(--trunk)}
+.ovl{position:fixed;inset:0;background:color-mix(in srgb,var(--ink) 35%,transparent);display:flex;align-items:flex-start;justify-content:center;padding:4vh 16px;overflow-y:auto;z-index:5}
+.sheet{background:var(--bg);border-radius:16px;padding:22px clamp(16px,3vw,28px);width:min(520px,100%);box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.sheet h2{margin:0 0 6px;font-size:24px;letter-spacing:-.02em}
+fieldset{border:0;border-top:1px solid var(--line);margin:0;padding:14px 0 12px}
+legend{font-weight:700;padding:0 0 8px;color:var(--green)}
+.opt{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1.5px solid var(--line);border-radius:10px;cursor:pointer;font-weight:600}
+.chip:has(input:checked){border-color:var(--green);background:color-mix(in srgb,var(--green) 12%,var(--bg))}
+.chip input{width:18px;height:18px;accent-color:var(--green);margin:0}
+.chip b{font-size:20px;width:1em;text-align:center}
+.foot{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
+@media(max-width:600px){.bar{justify-content:center}.seg{width:100%}.seg button{flex:1}}
+</style>
+</head>
+<body>
+<header class="top band">
+  <h1>Terme gliedern</h1>
+  <div class="acts">
+    <button id="bNew" class="main">Neuer Term</button>
+    <button id="bIn">Term eingeben</button>
+    <button id="bSet">Einstellungen</button>
+    <button id="bFs">Vollbild</button>
+  </div>
+</header>
+<form id="inrow" class="band" hidden>
+  <input id="inp" type="text" autocomplete="off" spellcheck="false" placeholder="z. B. 480 − [(310 − 23) + 38]" aria-label="Term">
+  <button class="main" type="submit">Gliedern</button>
+  <button type="button" id="bInX">Abbrechen</button>
+  <p id="err" role="alert"></p>
+</form>
+<main class="band">
+  <div id="term" class="term" aria-live="polite"></div>
+  <div class="bar">
+    <div class="seg" role="group" aria-label="Klick-Modus">
+      <button id="mMark" aria-pressed="true">Markieren</button>
+      <button id="mTog" aria-pressed="false">Ein-/Ausblenden</button>
+    </div>
+    <div class="grp">
+      <button id="bHide">Alles verdecken</button>
+      <button id="bBack" aria-label="Schritt zurück">‹ Zurück</button>
+      <button id="bNext" class="main" aria-label="Nächster Schritt">Weiter ›</button>
+      <button id="bShow">Alles zeigen</button>
+    </div>
+  </div>
+  <div class="treebox"><svg id="tree" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Gliederungsbaum"></svg></div>
+</main>
+<div id="set" class="ovl" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="setH">
+    <h2 id="setH">Einstellungen</h2>
+    <fieldset><legend>Zahlen</legend>
+      <div class="opt">
+        <label class="chip"><input type="radio" name="neg" value="0" id="negN">nur positive</label>
+        <label class="chip"><input type="radio" name="neg" value="1" id="negY">auch negative</label>
+      </div>
+    </fieldset>
+    <fieldset><legend>Rechenarten</legend>
+      <div class="opt">
+        <label class="chip"><input type="checkbox" data-op="+" id="opA"><b>+</b>Addition</label>
+        <label class="chip"><input type="checkbox" data-op="-" id="opS"><b>−</b>Subtraktion</label>
+        <label class="chip"><input type="checkbox" data-op="*" id="opM"><b>·</b>Multiplikation</label>
+        <label class="chip"><input type="checkbox" data-op=":" id="opD"><b>:</b>Division</label>
+      </div>
+    </fieldset>
+    <fieldset><legend>Verschachtelungstiefe</legend>
+      <div class="opt">
+        <label class="chip"><input type="radio" name="dep" value="0" id="dep0">0</label>
+        <label class="chip"><input type="radio" name="dep" value="1" id="dep1">1</label>
+        <label class="chip"><input type="radio" name="dep" value="2" id="dep2">2</label>
+        <label class="chip"><input type="radio" name="dep" value="3" id="dep3">3</label>
+      </div>
+    </fieldset>
+    <fieldset><legend>Zahlenraum</legend>
+      <div class="opt">
+        <label class="chip"><input type="radio" name="max" value="20" id="max20">bis 20</label>
+        <label class="chip"><input type="radio" name="max" value="100" id="max100">bis 100</label>
+        <label class="chip"><input type="radio" name="max" value="1000" id="max1000">bis 1000</label>
+      </div>
+    </fieldset>
+    <fieldset><legend>Darstellung</legend>
+      <div class="opt">
+        <label class="chip"><input type="checkbox" id="oHid">neuer Term verdeckt</label>
+        <label class="chip"><input type="checkbox" id="oScaf">verdeckte Äste als ?</label>
+        <label class="chip"><input type="checkbox" id="oXmas">Tannenbaum</label>
+      </div>
+    </fieldset>
+    <div class="foot">
+      <button id="setX">Schließen</button>
+      <button id="setNew" class="main">Neuer Term</button>
+    </div>
+  </div>
+</div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const KIND={'+':'Summe','-':'Differenz','*':'Produkt',':':'Quotient'};
+const ROLE={'+':['1. Summand','2. Summand'],'-':['Minuend','Subtrahend'],'*':['1. Faktor','2. Faktor'],':':['Dividend','Divisor']};
+const SYM={'+':'+','-':'−','*':'·',':':':'};
+const PREC={'+':1,'-':1,'*':2,':':2};
+const CLOSE={'(':')','[':']','{':'}'};
+const BRS=['(','[','{'];
+const KEY='termbaum-einstellungen';
+
+function load(){
+  const d={neg:false,ops:{'+':true,'-':true,'*':true,':':true},depth:2,max:100,hidden:true,scaffold:true,xmas:true};
+  try{const s=JSON.parse(localStorage.getItem(KEY));if(s){const o=Object.assign({},d.ops,s.ops||{});return Object.assign(d,s,{ops:o})}}catch(e){}
+  return d;
+}
+const S=load();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+let root=null,nodes=[],vis={},steps=[],sel=null,mode='mark';
+
+/* ---------- Generator ---------- */
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const sg=()=>S.neg&&Math.random()<.4?-1:1;
+const num=M=>rnd(1,M)*sg();
+const fail=()=>{throw 0};
+const mk=(op,l,r)=>({op,l,r,br:null});
+const lf=v=>({op:null,v});
+function OPS(){const o=Object.keys(S.ops).filter(k=>S.ops[k]);return o.length?o:['+']}
+
+function inner(h){
+  const op=pick(OPS());
+  const big=h>1?inner(h-1):null;
+  const other=h>=2&&Math.random()<.3?inner(rnd(1,h-1)):null;
+  const [L,R]=Math.random()<.5?[big,other]:[other,big];
+  return fill(op,L,R);
+}
+function fill(op,L,R){
+  const M=S.max,sm=M>=100?20:10;
+  let a=L?L.v:null,b=R?R.v:null;
+  if(op==='+'){if(a===null)a=num(M);if(b===null)b=num(M)}
+  else if(op==='-'){
+    if(S.neg){if(a===null)a=num(M);if(b===null)b=num(M)}
+    else if(a===null&&b===null){a=rnd(2,M);b=rnd(1,a-1)}
+    else if(a===null)a=b+rnd(1,M);
+    else if(b===null){if(a<2)fail();b=rnd(1,Math.min(a-1,M))}
+    else if(a<b)fail();
+  }
+  else if(op==='*'){
+    if(a===null&&b===null){a=rnd(2,sm)*sg();b=rnd(2,10)*sg()}
+    else{if(a===null)a=rnd(2,9)*sg();if(b===null)b=rnd(2,9)*sg()}
+  }
+  else{
+    if(a===null&&b===null){b=rnd(2,10)*sg();a=b*rnd(2,sm)*sg()}
+    else if(b===null){if(!a)fail();const ds=[];for(let d=2;d<=12;d++)if(a%d===0)ds.push(d);if(!ds.length)fail();b=pick(ds)*sg()}
+    else if(a===null){if(!b)fail();a=b*rnd(2,9)*sg()}
+    else if(!b||a%b)fail();
+  }
+  const n=mk(op,L||lf(a),R||lf(b));
+  n.v=op==='+'?a+b:op==='-'?a-b:op==='*'?a*b:a/b;
+  const lim=Math.max(2*M,200);
+  if(Math.abs(n.v)>lim||Math.abs(a)>lim||Math.abs(b)>lim)fail();
+  if(!S.neg&&n.v<0)fail();
+  return n;
+}
+function needsBr(p,c,side){return c.op&&(PREC[c.op]<PREC[p.op]||(side===1&&PREC[c.op]===PREC[p.op]))}
+function plainOk(n){if(!n.op)return true;return!needsBr(n,n.l,0)&&!needsBr(n,n.r,1)&&plainOk(n.l)&&plainOk(n.r)}
+function setBr(n,isRoot){if(!n.op)return 0;const l=Math.max(setBr(n.l),setBr(n.r));if(isRoot)return l;n.br=BRS[Math.min(l,2)];return l+1}
+function hasNeg(n){return n.op?hasNeg(n.l)||hasNeg(n.r):n.v<0}
+function generate(){
+  for(let i=0;i<5000;i++){
+    try{
+      const r=inner(S.depth===0?rnd(1,2):S.depth+1);
+      if(S.depth===0){if(!plainOk(r))continue}else setBr(r,true);
+      if(S.neg&&!hasNeg(r)&&i<4000)continue;
+      return r;
+    }catch(e){}
+  }
+  return parse('12 + 7');
+}
+
+/* ---------- Parser ---------- */
+function parse(src){
+  const MAP={'+':'+','-':'-','−':'-','–':'-','*':'*','·':'*','⋅':'*','∙':'*','×':'*','x':'*','X':'*',':':':','/':':','÷':':'};
+  const t=[];let i=0;
+  while(i<src.length){
+    const c=src[i];
+    if(/\s/.test(c)){i++;continue}
+    if(/\d/.test(c)){let j=i;while(j<src.length&&/\d/.test(src[j]))j++;t.push({k:'n',v:+src.slice(i,j)});i=j;continue}
+    if(MAP[c]){t.push({k:'o',v:MAP[c]});i++;continue}
+    if('([{'.includes(c)){t.push({k:'(',v:c});i++;continue}
+    if(')]}'.includes(c)){t.push({k:')',v:c});i++;continue}
+    throw 'Unbekanntes Zeichen „'+c+'“.';
+  }
+  if(!t.length)throw 'Bitte gib einen Term ein.';
+  let p=0;
+  const isOp=s=>t[p]&&t[p].k==='o'&&s.includes(t[p].v);
+  function E(){let l=T();while(isOp('+-')){const o=t[p++].v;l=mk(o,l,T())}return l}
+  function T(){let l=F();while(isOp('*:')){const o=t[p++].v;l=mk(o,l,F())}return l}
+  function F(){
+    const x=t[p++];
+    if(!x)throw 'Der Term endet zu früh.';
+    if(x.k==='n')return lf(x.v);
+    if(x.k==='o'&&x.v==='-'){const y=t[p++];if(y&&y.k==='n')return lf(-y.v);throw 'Ein Minus-Vorzeichen muss direkt vor einer Zahl stehen.'}
+    if(x.k==='('){
+      const e=E(),y=t[p++];
+      if(!y||y.k!==')')throw 'Es fehlt eine schließende Klammer „'+CLOSE[x.v]+'“.';
+      if(y.v!==CLOSE[x.v])throw 'Die Klammer „'+x.v+'“ wird mit „'+y.v+'“ geschlossen.';
+      if(e.op&&!e.br)e.br=x.v;
+      return e;
+    }
+    throw x.k===')'?'Unerwartete Klammer „'+x.v+'“.':'Unerwartetes Rechenzeichen „'+SYM[x.v]+'“.';
+  }
+  const r=E();
+  if(p<t.length)throw 'Unerwartet: „'+(t[p].k==='o'?SYM[t[p].v]:t[p].v)+'“.';
+  if(!r.op)throw 'Der Term braucht mindestens ein Rechenzeichen.';
+  r.br=null;
+  return r;
+}
+
+/* ---------- State ---------- */
+function use(r,hidden){
+  root=r;nodes=[];vis={};steps=[];sel=null;
+  const q=[r];r.par=null;r.role=null;
+  while(q.length){
+    const n=q.shift();n.id=nodes.length;nodes.push(n);
+    if(n.op)[n.l,n.r].forEach((c,i)=>{c.par=n;c.role=ROLE[n.op][i];q.push(c)});
+  }
+  for(const n of nodes){
+    vis[n.id]={r:n===root||!hidden,c:!hidden};
+    if(n!==root)steps.push([n.id,'r']);
+    steps.push([n.id,'c']);
+  }
+  render();
+}
+const any=n=>n===root?vis[n.id].c:vis[n.id].r||vis[n.id].c;
+const present=n=>n===root||S.scaffold||any(n);
+function setAll(n,v){vis[n.id].c=v;if(n!==root)vis[n.id].r=v}
+function inSub(n){for(let m=n;m;m=m.par)if(m.id===sel)return true;return false}
+
+/* ---------- Term ---------- */
+const fmt=v=>v<0?'−'+(-v):String(v);
+function tm(n,first){
+  if(!n.op)return '<span class="t" data-id="'+n.id+'">'+(n.v<0&&!first?'('+fmt(n.v)+')':fmt(n.v))+'</span>';
+  let s=tm(n.l,n.br?true:first)+'<span class="op" data-id="'+n.id+'">'+SYM[n.op]+'</span>'+tm(n.r,false);
+  if(n.br)s='<span class="br">'+n.br+'</span>'+s+'<span class="br">'+CLOSE[n.br]+'</span>';
+  return '<span class="t" data-id="'+n.id+'">'+s+'</span>';
+}
+
+/* ---------- Tree ---------- */
+const SLOT=178,LV=120,TOP=58,PAD=16;
+const tw=(s,f)=>s.length*f*.6;
+function xmasBg(W,H,D){
+  const cx=W/2,y0=10,base=H-46,T=Math.max(3,D+1);let s='';
+  for(let i=T-1;i>=0;i--){
+    const ty=y0+i*(base-y0)/T*.78,by=y0+(i+1)*(base-y0)/T,hw=(W/2-PAD)*(.38+.62*(i+1)/T);
+    s+='<path class="'+(i%2?'xt2':'xt')+'" d="M'+cx+' '+ty+' C'+(cx-hw*.35)+' '+(ty+(by-ty)*.55)+' '+(cx-hw*.8)+' '+(by-14)+' '+(cx-hw)+' '+by+' Q'+cx+' '+(by+22)+' '+(cx+hw)+' '+by+' C'+(cx+hw*.8)+' '+(by-14)+' '+(cx+hw*.35)+' '+(ty+(by-ty)*.55)+' '+cx+' '+ty+'Z"/>';
+    s+='<circle class="xb" cx="'+(cx-hw+10)+'" cy="'+(by+4)+'" r="13"/><circle class="xb" cx="'+(cx+hw-10)+'" cy="'+(by+4)+'" r="13"/>';
+  }
+  const tr='<rect class="xs" x="'+(cx-34)+'" y="'+(base+6)+'" width="68" height="'+(H-base-12)+'" rx="6"/>';
+  return '<g aria-hidden="true">'+tr+s+'</g>';
+}
+function drawTree(){
+  let k=0,D=0;
+  (function lay(n,d){n.d=d;D=Math.max(D,d);if(!n.op){n.x=k++;return}lay(n.l,d+1);lay(n.r,d+1);n.x=(n.l.x+n.r.x)/2})(root,0);
+  const W=Math.max(k*SLOT+2*PAD,420),H=TOP+D*LV+(S.xmas?80:48);
+  const X=n=>PAD+(n.x+.5)*SLOT+(W-(k*SLOT+2*PAD))/2,Y=n=>TOP+n.d*LV;
+  let bg=S.xmas?xmasBg(W,H,D):'',ed='',nd='';
+  for(const n of nodes){
+    if(n===root||!present(n))continue;
+    const p=n.par,x1=X(p),y1=Y(p)+(p===root?18:34),x2=X(n),y2=Y(n)-34;
+    const on=sel!==null&&sel!==n.id&&inSub(n);
+    ed+='<line class="edge'+(any(n)?'':' dash')+(on?' on':'')+'" x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'"/>';
+    ed+='<line class="ehit" data-id="'+n.id+'" data-p="e" x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'"/>';
+  }
+  for(const n of nodes){
+    if(!present(n))continue;
+    const x=X(n),y=Y(n),txt={r:n.role||'',c:n.op?KIND[n.op]:fmt(n.v)};
+    if(sel===n.id){const w=Math.max(tw(txt.r,21),tw(txt.c,23),72)+28,h=n===root?44:72;nd+='<rect class="selbox" x="'+(x-w/2)+'" y="'+(y-h/2+(n===root?0:1))+'" width="'+w+'" height="'+h+'" rx="12"/>'}
+    const part=(p,py)=>{
+      if(vis[n.id][p]){const w=Math.max(tw(txt[p],p==='r'?21:23),40)+16;return '<g class="part '+p+'" data-id="'+n.id+'" data-p="'+p+'"><rect class="hit" x="'+(x-w/2)+'" y="'+(py-15)+'" width="'+w+'" height="30" rx="7"/><text x="'+x+'" y="'+py+'">'+txt[p]+'</text></g>'}
+      return '<g class="part q" data-id="'+n.id+'" data-p="'+p+'"><rect class="ph" x="'+(x-36)+'" y="'+(py-13)+'" width="72" height="26" rx="8"/><text x="'+x+'" y="'+py+'">?</text></g>';
+    };
+    nd+=n===root?part('c',y):part('r',y-15)+part('c',y+16);
+    if(!S.scaffold&&n.op&&any(n)&&(!any(n.l)||!any(n.r))){const cy=y+(n===root?40:58);nd+='<g class="plus" data-id="'+n.id+'" data-p="+" role="button" aria-label="Äste aufdecken"><circle cx="'+x+'" cy="'+cy+'" r="14"/><path d="M'+(x-6)+' '+cy+'h12M'+x+' '+(cy-6)+'v12"/></g>'}
+  }
+  const svg=$('#tree');
+  svg.setAttribute('viewBox','0 0 '+W+' '+H);
+  svg.style.minWidth=Math.round(W*.55)+'px';
+  svg.innerHTML=bg+ed+nd;
+}
+
+function render(){
+  const T=$('#term');T.innerHTML=tm(root,true);
+  if(sel!==null){
+    const s=T.querySelector('.t[data-id="'+sel+'"]');if(s)s.classList.add('hl');
+    const o=T.querySelector('.op[data-id="'+sel+'"]');if(o)o.classList.add('ophl');
+  }
+  drawTree();
+  const shown=steps.filter(([i,p])=>vis[i][p]).length;
+  $('#bNext').disabled=shown===steps.length;$('#bShow').disabled=shown===steps.length;
+  $('#bBack').disabled=shown===0;$('#bHide').disabled=shown===0;
+}
+
+/* ---------- Actions ---------- */
+function select(id){sel=sel===id?null:id;render()}
+function step(dir){
+  if(dir>0){const s=steps.find(([i,p])=>!vis[i][p]);if(s)vis[s[0]][s[1]]=true}
+  else{for(let j=steps.length-1;j>=0;j--){const[i,p]=steps[j];if(vis[i][p]){vis[i][p]=false;break}}}
+  render();
+}
+function all(v){nodes.forEach(n=>setAll(n,v));render()}
+function newTerm(){use(generate(),S.hidden)}
+
+$('#tree').addEventListener('click',e=>{
+  const g=e.target.closest('[data-id]');if(!g)return;
+  const n=nodes[+g.dataset.id],p=g.dataset.p;
+  if(p==='+'){setAll(n.l,true);setAll(n.r,true)}
+  else if(p==='e'){
+    if(mode==='tog')setAll(n,!any(n));
+    else if(!any(n))setAll(n,true);
+    else return select(n.id);
+  }
+  else if(mode==='tog')vis[n.id][p]=!vis[n.id][p];
+  else if(!vis[n.id][p])vis[n.id][p]=true;
+  else return select(n.id);
+  render();
+});
+$('#term').addEventListener('click',e=>{const s=e.target.closest('[data-id]');if(s)select(+s.dataset.id)});
+$('#bNext').onclick=()=>step(1);
+$('#bBack').onclick=()=>step(-1);
+$('#bShow').onclick=()=>all(true);
+$('#bHide').onclick=()=>all(false);
+$('#bNew').onclick=newTerm;
+function setMode(m){mode=m;$('#mMark').setAttribute('aria-pressed',m==='mark');$('#mTog').setAttribute('aria-pressed',m==='tog')}
+$('#mMark').onclick=()=>setMode('mark');
+$('#mTog').onclick=()=>setMode('tog');
+$('#bFs').onclick=()=>{try{const d=document;if(d.fullscreenElement)d.exitFullscreen();else d.documentElement.requestFullscreen().catch(()=>{})}catch(e){}};
+
+$('#bIn').onclick=()=>{const f=$('#inrow');f.hidden=!f.hidden;if(!f.hidden){$('#err').textContent='';$('#inp').focus()}};
+$('#bInX').onclick=()=>{$('#inrow').hidden=true};
+$('#inrow').addEventListener('submit',e=>{
+  e.preventDefault();
+  try{use(parse($('#inp').value),S.hidden);$('#err').textContent='';$('#inrow').hidden=true}
+  catch(m){$('#err').textContent=typeof m==='string'?m:'Der Term ist nicht lesbar.'}
+});
+
+/* ---------- Settings ---------- */
+function fillSet(){
+  $(S.neg?'#negY':'#negN').checked=true;
+  $('#dep'+S.depth).checked=true;$('#max'+S.max).checked=true;
+  document.querySelectorAll('[data-op]').forEach(c=>c.checked=!!S.ops[c.dataset.op]);
+  $('#oHid').checked=S.hidden;$('#oScaf').checked=S.scaffold;$('#oXmas').checked=S.xmas;
+}
+$('#set').addEventListener('change',e=>{
+  const c=e.target;
+  if(c.name==='neg')S.neg=c.value==='1';
+  else if(c.name==='dep')S.depth=+c.value;
+  else if(c.name==='max')S.max=+c.value;
+  else if(c.dataset.op){S.ops[c.dataset.op]=c.checked;if(!OPS().some(o=>S.ops[o])||!Object.values(S.ops).some(Boolean)){S.ops[c.dataset.op]=true;c.checked=true}}
+  else if(c.id==='oHid')S.hidden=c.checked;
+  else if(c.id==='oScaf'){S.scaffold=c.checked;render()}
+  else if(c.id==='oXmas'){S.xmas=c.checked;render()}
+  save();
+});
+const openSet=v=>{$('#set').hidden=!v;if(v){fillSet();$('#setX').focus()}};
+$('#bSet').onclick=()=>openSet(true);
+$('#setX').onclick=()=>openSet(false);
+$('#setNew').onclick=()=>{openSet(false);newTerm()};
+$('#set').addEventListener('click',e=>{if(e.target.id==='set')openSet(false)});
+
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){openSet(false);return}
+  if(e.target.closest('input,button,textarea')&&e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;
+  if(e.target.closest('input')||!$('#set').hidden)return;
+  if(e.key==='ArrowRight'||e.key===' '){e.preventDefault();step(1)}
+  else if(e.key==='ArrowLeft'){e.preventDefault();step(-1)}
+  else if(e.key==='n'||e.key==='N')newTerm();
+});
+
+/* Start: Beispiel aus dem Unterricht, erste Ebene aufgedeckt */
+use(parse('480 − [(310 − 23) + 38]'),true);
+for(let i=0;i<5;i++)vis[steps[i][0]][steps[i][1]]=true;
+render();
+}
+</script>
+</body>
+</html>

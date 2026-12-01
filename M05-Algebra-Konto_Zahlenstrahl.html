@@ -1,0 +1,744 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Konto-Zahlenstrahl</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700;800&display=swap">
+<style>
+/* Layout: eine Tafel – oben Kontostand und Buchung, darunter der Zahlenstrahl über die volle Breite, unten Geldbörse und Kontoauszug */
+:root{
+  --bg:#edf2fa; --surface:#ffffff; --surface-2:#f5f7fc; --ink:#1b2440; --muted:#56628a; --line:#d4dcec;
+  --plus:#0f8457; --plus-soft:#d8f1e4; --on-plus:#ffffff;
+  --minus:#cc3737; --minus-soft:#fbe1de; --on-minus:#ffffff;
+  --accent:#3450d6; --accent-soft:#e0e6fb; --on-accent:#ffffff;
+  --gold:#e3a200; --gold-soft:#fff1c7;
+  --bill-plus-a:#3cbf86; --bill-plus-b:#0c7049;
+  --bill-minus-a:#ef6b6b; --bill-minus-b:#a82424;
+  --font-display:"Fredoka","Nunito",system-ui,sans-serif;
+  --font-body:"Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --radius:20px;
+  --shadow:0 1px 0 rgba(27,36,64,.04),0 6px 20px -12px rgba(27,36,64,.25);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#111726; --surface:#1a2236; --surface-2:#212b42; --ink:#eef2fb; --muted:#9ca8c6; --line:#2e3954;
+    --plus:#3fd092; --plus-soft:#163a2c; --on-plus:#07241a;
+    --minus:#ff7070; --minus-soft:#46201f; --on-minus:#2b0707;
+    --accent:#93a5ff; --accent-soft:#263058; --on-accent:#0d1430;
+    --gold:#ffc83d; --gold-soft:#3b3115;
+    --shadow:0 6px 24px -14px rgba(0,0,0,.6);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#111726; --surface:#1a2236; --surface-2:#212b42; --ink:#eef2fb; --muted:#9ca8c6; --line:#2e3954;
+  --plus:#3fd092; --plus-soft:#163a2c; --on-plus:#07241a;
+  --minus:#ff7070; --minus-soft:#46201f; --on-minus:#2b0707;
+  --accent:#93a5ff; --accent-soft:#263058; --on-accent:#0d1430;
+  --gold:#ffc83d; --gold-soft:#3b3115;
+  --shadow:0 6px 24px -14px rgba(0,0,0,.6);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:clamp(15px,1.05vw + 9px,19px);line-height:1.45}
+.app{max-width:1240px;margin:0 auto;padding-block:14px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:18px}
+h1,h2,h3{font-family:var(--font-display);font-weight:600;line-height:1.1;margin:0;text-wrap:balance}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+button:disabled{cursor:not-allowed;opacity:.38}
+
+/* Kopf (kompakt) */
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand svg{width:34px;height:34px;flex:none}
+.brand h1{font-size:clamp(1.1rem,1.5vw,1.4rem)}
+.brand p{margin:0;color:var(--muted);font-weight:600;font-size:.8rem}
+.tabs{display:flex;gap:4px;background:var(--surface);padding:4px;border-radius:999px;box-shadow:var(--shadow);flex-wrap:wrap}
+.tabs button{border:0;background:transparent;padding:6px 13px;border-radius:999px;font-weight:800;color:var(--muted);font-size:.85rem}
+.tabs button[aria-selected="true"]{background:var(--accent);color:var(--on-accent)}
+
+.card{background:var(--surface);border-radius:var(--radius);padding:20px 22px;box-shadow:var(--shadow);min-width:0}
+.label{font-size:.78rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.view{display:flex;flex-direction:column;gap:18px}
+
+.pos{color:var(--plus)} .neg{color:var(--minus)} .zero{color:var(--ink)}
+
+/* Obere Reihe */
+.row-top{display:grid;grid-template-columns:1.25fr 1fr;gap:18px}
+.row-bottom{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media (max-width:820px){.row-top,.row-bottom{grid-template-columns:1fr}}
+
+.balance{display:flex;flex-direction:column;gap:10px;position:relative;overflow:hidden}
+.big{font-family:var(--font-display);font-weight:600;font-size:clamp(3rem,7vw,5.4rem);line-height:1;font-variant-numeric:tabular-nums;transition:color .3s;align-self:flex-start}
+.status{display:inline-flex;align-self:flex-start;align-items:center;gap:6px;font-weight:800;font-size:.85rem;padding:4px 12px;border-radius:999px}
+.status.pos{background:var(--plus-soft)} .status.neg{background:var(--minus-soft)} .status.zero{background:var(--surface-2)}
+.eq{font-family:var(--font-display);font-weight:500;font-size:clamp(1.4rem,2.6vw,2.1rem);font-variant-numeric:tabular-nums;padding:10px 16px;background:var(--surface-2);border-radius:14px;align-self:flex-start;max-width:100%}
+.eq .op{color:var(--muted);padding:0 .2em}
+.explain{margin:0;font-weight:600;max-width:60ch}
+
+/* Flatternde Geldscheine */
+.bills{position:absolute;inset:0;pointer-events:none;z-index:3}
+.bill{position:absolute;left:0;top:0;width:66px;height:36px;border-radius:6px;display:grid;place-items:center;font-family:var(--font-display);font-weight:600;font-size:.85rem;color:#fff;letter-spacing:.02em;box-shadow:0 6px 14px -6px rgba(0,0,0,.45),inset 0 0 0 3px rgba(255,255,255,.28);will-change:transform,opacity}
+.bill::before{content:"";position:absolute;inset:6px;border-radius:3px;border:1.5px dashed rgba(255,255,255,.45)}
+.bill.pos{background:linear-gradient(135deg,var(--bill-plus-a),var(--bill-plus-b))}
+.bill.neg{background:linear-gradient(135deg,var(--bill-minus-a),var(--bill-minus-b))}
+.big.bump{animation:bump .35s ease-out}
+@keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.07)}100%{transform:scale(1)}}
+
+.booking{display:flex;flex-direction:column;gap:14px}
+.amount{display:flex;align-items:center;gap:12px}
+.step{width:52px;height:52px;border-radius:50%;border:2px solid var(--line);background:var(--surface-2);font-size:1.6rem;font-weight:800;line-height:1;display:grid;place-items:center;flex:none}
+.step:hover:not(:disabled){border-color:var(--accent)}
+.amount output{font-family:var(--font-display);font-size:2.4rem;font-weight:600;min-width:3.6ch;text-align:center;font-variant-numeric:tabular-nums}
+.book-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.book{border:0;border-radius:16px;padding:14px 12px;display:flex;flex-direction:column;align-items:center;gap:2px;font-weight:800;transition:transform .12s}
+.book:active:not(:disabled){transform:scale(.97)}
+.book.plus{background:var(--plus);color:var(--on-plus)}
+.book.minus{background:var(--minus);color:var(--on-minus)}
+.book .bsign{font-family:var(--font-display);font-size:1.9rem;font-weight:600;line-height:1.1}
+.book .btext{font-size:.92rem}
+.hint{margin:0;font-weight:700;color:var(--muted);font-size:.92rem}
+.reopen{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding-top:12px;border-top:1px dashed var(--line);font-weight:700;color:var(--muted);font-size:.92rem}
+.mini{display:flex;align-items:center;gap:6px}
+.mini .step{width:36px;height:36px;font-size:1.15rem}
+.mini output{min-width:3.2ch;text-align:center;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
+.ghost{border:2px solid var(--line);background:transparent;border-radius:999px;padding:6px 14px;font-weight:800}
+.ghost:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+
+/* Zahlenstrahl */
+.line-card{padding:16px 10px 10px}
+.line-head{display:flex;justify-content:space-between;align-items:center;padding:0 14px;font-weight:800;font-size:.95rem}
+.line-scroll{overflow-x:auto}
+.line-scroll svg{display:block;width:100%;min-width:640px;height:auto}
+svg .band-neg{fill:var(--minus-soft)} svg .band-pos{fill:var(--plus-soft)}
+svg .axis{stroke:var(--ink);stroke-width:3;stroke-linecap:round}
+svg .axis-head{fill:var(--ink)}
+svg .tick{stroke:var(--ink);stroke-width:2.5;stroke-linecap:round}
+svg .tick.zero{stroke-width:4}
+svg .tl{font-family:var(--font-display);font-size:22px;font-weight:500;text-anchor:middle;fill:var(--muted)}
+svg .tl.pos{fill:var(--plus)} svg .tl.neg{fill:var(--minus)} svg .tl.zero{fill:var(--ink);font-weight:600;font-size:25px}
+svg .arc{fill:none;stroke-width:4;stroke-linecap:round}
+svg .arc.pos{stroke:var(--plus)} svg .arc.neg{stroke:var(--minus)}
+svg .span line{stroke-width:3.5;stroke-linecap:round}
+svg .span.pos line{stroke:var(--plus)} svg .span.neg line{stroke:var(--minus)}
+svg .span.pos polygon{fill:var(--plus)} svg .span.neg polygon{fill:var(--minus)}
+svg .span text{font-family:var(--font-display);font-weight:600;font-size:26px;text-anchor:middle}
+svg .span.pos text{fill:var(--plus)} svg .span.neg text{fill:var(--minus)}
+svg .start-dot{fill:var(--surface);stroke:var(--ink);stroke-width:3}
+svg .marker{pointer-events:none}
+svg .marker circle{stroke:var(--surface);stroke-width:3}
+svg .marker text{font-family:var(--font-display);font-weight:600;font-size:19px;text-anchor:middle;fill:var(--on-accent)}
+svg .marker.pos circle,svg .marker.pos path{fill:var(--plus)} svg .marker.pos text{fill:var(--on-plus)}
+svg .marker.neg circle,svg .marker.neg path{fill:var(--minus)} svg .marker.neg text{fill:var(--on-minus)}
+svg .marker.zero circle,svg .marker.zero path{fill:var(--ink)} svg .marker.zero text{fill:var(--surface)}
+svg .pick{fill:transparent;cursor:pointer}
+svg .pick:hover{fill:var(--accent-soft);fill-opacity:.55}
+svg .ring{fill:none;stroke:var(--accent);stroke-width:4}
+svg .ring-fill{fill:var(--accent)}
+
+/* Geldbörse */
+.wallet-card,.statement{display:flex;flex-direction:column;gap:12px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:.88rem;font-weight:700;color:var(--muted);align-items:center}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.wallet{display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start;min-height:120px;padding:14px;border-radius:16px;background:var(--surface-2)}
+.wallet .empty{color:var(--muted);font-weight:700;align-self:center}
+.tok{display:grid;place-items:center;font-family:var(--font-display);font-weight:600;font-size:.95rem;flex:none}
+.tok.coin{width:46px;height:46px;border-radius:50%;background:var(--plus);color:var(--on-plus);box-shadow:inset 0 0 0 4px rgba(255,255,255,.28)}
+.tok.note{width:52px;height:38px;border-radius:6px;background:var(--minus-soft);color:var(--minus);border:2px dashed var(--minus);align-self:center}
+.legend .tok.coin{width:26px;height:26px;font-size:.62rem;box-shadow:inset 0 0 0 2px rgba(255,255,255,.28)}
+.legend .tok.note{width:30px;height:22px;font-size:.62rem;border-width:1.5px}
+.tok.new{animation:drop .45s cubic-bezier(.3,1.5,.6,1) both}
+.tok.gone{animation:vanish .6s ease-in forwards}
+.plus-sep{align-self:center;font-family:var(--font-display);font-size:1.6rem;font-weight:600;color:var(--muted);padding:0 4px}
+@keyframes drop{from{transform:translateY(-18px) scale(.6);opacity:0}to{transform:none;opacity:1}}
+@keyframes vanish{0%{transform:scale(1);opacity:1}35%{transform:scale(1.18);opacity:1;filter:brightness(1.3)}100%{transform:scale(0);opacity:0}}
+.wallet-note{margin:0;font-size:.9rem;font-weight:600;color:var(--muted)}
+
+/* Kontoauszug */
+.stmt-scroll{max-height:260px;overflow:auto;border-radius:14px;border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line)}
+th{position:sticky;top:0;background:var(--surface-2);font-size:.76rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+td.num,th.num{text-align:right;white-space:nowrap;font-weight:800}
+tr:last-child td{border-bottom:0}
+tr.fresh td{animation:flash 1.2s ease-out}
+@keyframes flash{from{background:var(--gold-soft)}to{background:transparent}}
+
+/* Üben */
+.quiz-top{display:grid;grid-template-columns:1.6fr 1fr;gap:18px}
+@media (max-width:820px){.quiz-top{grid-template-columns:1fr}}
+.task{display:flex;flex-direction:column;gap:14px}
+.task-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+.seg{display:flex;background:var(--surface-2);padding:4px;border-radius:999px}
+.seg button{border:0;background:transparent;border-radius:999px;padding:6px 14px;font-weight:800;color:var(--muted);font-size:.9rem}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+.story{font-size:clamp(1.2rem,2vw,1.6rem);font-weight:700;margin:0;max-width:52ch}
+.story strong{font-weight:800}
+.task .eq{font-size:clamp(1.6rem,3vw,2.4rem)}
+.tip{margin:0;padding:10px 14px;border-radius:12px;background:var(--gold-soft);font-weight:700}
+.answer{display:flex;flex-direction:column;gap:14px}
+.ans-row{display:flex;align-items:center;gap:12px}
+.ans-row output{font-family:var(--font-display);font-size:2.6rem;font-weight:600;min-width:4ch;text-align:center;font-variant-numeric:tabular-nums}
+.actions{display:flex;flex-wrap:wrap;gap:10px}
+.primary{border:0;background:var(--accent);color:var(--on-accent);border-radius:999px;padding:12px 22px;font-weight:800;font-size:1.05rem}
+.feedback{margin:0;padding:14px 16px;border-radius:14px;font-weight:700}
+.feedback.ok{background:var(--plus-soft)} .feedback.bad{background:var(--minus-soft)}
+.feedback b{font-family:var(--font-display);font-weight:600;font-size:1.2em;display:block;margin-bottom:4px}
+.score{display:flex;flex-wrap:wrap;align-items:center;gap:12px;font-weight:800}
+.dots{display:flex;gap:5px}
+.dot{width:14px;height:14px;border-radius:50%;background:var(--line)}
+.dot.ok{background:var(--plus)} .dot.bad{background:var(--minus)}
+.pick-hint{font-size:.9rem;color:var(--muted);font-weight:700;margin:0;padding:0 14px}
+
+/* Merkregel */
+.rules{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media (max-width:820px){.rules{grid-template-columns:1fr}}
+.rule{display:flex;flex-direction:column;gap:12px}
+.rule h2{font-size:1.6rem}
+.rule .money{margin:0;font-weight:700;padding:10px 14px;border-radius:12px;background:var(--surface-2)}
+.rule .ex{font-family:var(--font-display);font-size:1.5rem;font-weight:500;display:flex;flex-direction:column;gap:4px;font-variant-numeric:tabular-nums}
+.rule .ex small{font-family:var(--font-body);font-size:.85rem;font-weight:700;color:var(--muted)}
+.rule ol{margin:0;padding-left:1.3em;font-weight:600;display:flex;flex-direction:column;gap:4px}
+.dir{display:flex;flex-wrap:wrap;gap:12px}
+.dir div{flex:1 1 220px;padding:14px 16px;border-radius:14px;font-weight:800;font-size:1.1rem}
+.dir .r{background:var(--plus-soft);color:var(--plus)} .dir .l{background:var(--minus-soft);color:var(--minus)}
+
+/* Aufgeräumt-Modus */
+.top-right{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.focus-btn{display:inline-flex;align-items:center;gap:6px;background:var(--surface);box-shadow:var(--shadow);border-color:transparent;padding:6px 12px;font-size:.85rem}
+.focus-btn .sw{width:28px;height:16px;border-radius:999px;background:var(--line);position:relative;flex:none;transition:background .2s}
+.focus-btn .sw::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--surface);transition:transform .2s}
+.focus-btn[aria-pressed="true"] .sw{background:var(--accent)}
+.focus-btn[aria-pressed="true"] .sw::after{transform:translateX(12px)}
+.app.focus .brand p,
+.app.focus #status,
+.app.focus #explain,
+.app.focus .reopen,
+.app.focus .row-bottom,
+.app.focus .pick-hint,
+.app.focus .score,
+.app.focus .feedback span,
+.app.focus .rule .money,
+.app.focus .rule .ex small,
+.app.focus .rule .label{display:none!important}
+.app.focus .feedback b{margin:0}
+
+@media (prefers-reduced-motion: reduce){*{animation-duration:.01ms!important;transition:none!important}}
+</style>
+
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24" fill="var(--gold)"/><circle cx="26" cy="26" r="18" fill="none" stroke="var(--surface)" stroke-width="2.5" opacity=".7"/><text x="26" y="34" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="600" font-size="22" fill="var(--ink)">€</text></svg>
+      <div>
+        <h1>Konto-Zahlenstrahl</h1>
+        <p>Ganze Zahlen addieren mit Guthaben und Schulden</p>
+      </div>
+    </div>
+    <div class="top-right">
+      <nav class="tabs" role="tablist" aria-label="Bereiche">
+        <button role="tab" id="tab-play" aria-selected="true" aria-controls="view-play" data-view="play">Ausprobieren</button>
+        <button role="tab" id="tab-quiz" aria-selected="false" aria-controls="view-quiz" data-view="quiz">Üben</button>
+        <button role="tab" id="tab-rule" aria-selected="false" aria-controls="view-rule" data-view="rule">Merkregel</button>
+      </nav>
+      <button class="ghost focus-btn" id="focus-btn" aria-pressed="false"><span class="sw" aria-hidden="true"></span>Aufgeräumt</button>
+    </div>
+  </header>
+
+  <!-- AUSPROBIEREN -->
+  <section class="view" id="view-play" role="tabpanel" aria-labelledby="tab-play">
+    <div class="row-top">
+      <div class="card balance" id="balance-card">
+        <div class="label">Kontostand</div>
+        <div class="big" id="bal">0 €</div>
+        <span class="status" id="status"></span>
+        <div class="eq" id="eq" aria-live="polite"></div>
+        <p class="explain" id="explain"></p>
+        <div class="bills" id="bills" aria-hidden="true"></div>
+      </div>
+      <div class="card booking">
+        <div class="label">Neue Buchung</div>
+        <div class="amount">
+          <button class="step" id="amt-dec" aria-label="Betrag verringern">−</button>
+          <output id="amt">5 €</output>
+          <button class="step" id="amt-inc" aria-label="Betrag erhöhen">+</button>
+        </div>
+        <div class="book-btns">
+          <button class="book plus" id="book-plus"><span class="bsign" id="bs-plus">+5 €</span><span class="btext">Geld kommt dazu</span></button>
+          <button class="book minus" id="book-minus"><span class="bsign" id="bs-minus">−5 €</span><span class="btext">Schulden kommen dazu</span></button>
+        </div>
+        <p class="hint" id="range-hint" hidden>Der Zahlenstrahl geht nur von −10 € bis +10 €. Wähle einen kleineren Betrag.</p>
+        <div class="reopen">
+          <span>Startwert</span>
+          <div class="mini">
+            <button class="step" id="start-dec" aria-label="Startwert verringern">−</button>
+            <output id="start">+3 €</output>
+            <button class="step" id="start-inc" aria-label="Startwert erhöhen">+</button>
+          </div>
+          <button class="ghost" id="reopen">Konto neu eröffnen</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card line-card">
+      <div class="line-head"><span class="neg">← Schulden</span><span class="pos">Guthaben →</span></div>
+      <div class="line-scroll"><svg id="line-play" role="img" aria-label="Zahlenstrahl von minus 10 bis plus 10"></svg></div>
+    </div>
+
+    <div class="row-bottom">
+      <div class="card wallet-card">
+        <div class="label">Geldbörse</div>
+        <div class="legend">
+          <span><span class="tok coin">+1</span>1 € Guthaben</span>
+          <span><span class="tok note">−1</span>1 € Schulden</span>
+        </div>
+        <div class="wallet" id="wallet"></div>
+        <p class="wallet-note">Eine Münze und ein Schuldschein heben sich gegenseitig auf.</p>
+      </div>
+      <div class="card statement">
+        <div class="label">Kontoauszug</div>
+        <div class="stmt-scroll" id="stmt-scroll">
+          <table>
+            <thead><tr><th>Buchung</th><th class="num">Betrag</th><th class="num">Kontostand</th></tr></thead>
+            <tbody id="stmt"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ÜBEN -->
+  <section class="view" id="view-quiz" role="tabpanel" aria-labelledby="tab-quiz" hidden>
+    <div class="quiz-top">
+      <div class="card task">
+        <div class="task-head">
+          <div class="label" id="task-no">Aufgabe 1</div>
+          <div class="seg" role="group" aria-label="Aufgabenform">
+            <button id="mode-story" aria-pressed="true">Geschichte</button>
+            <button id="mode-eq" aria-pressed="false">Rechnung</button>
+          </div>
+        </div>
+        <p class="story" id="story"></p>
+        <div class="eq" id="q-eq" hidden></div>
+        <p class="tip" id="tip" hidden></p>
+      </div>
+      <div class="card answer">
+        <div class="label">Deine Antwort: neuer Kontostand</div>
+        <div class="ans-row">
+          <button class="step" id="ans-dec" aria-label="Antwort verringern">−</button>
+          <output id="ans" class="zero">0 €</output>
+          <button class="step" id="ans-inc" aria-label="Antwort erhöhen">+</button>
+        </div>
+        <div class="actions">
+          <button class="primary" id="check">Prüfen</button>
+          <button class="ghost" id="hint-btn">Tipp</button>
+          <button class="ghost" id="next">Neue Aufgabe</button>
+        </div>
+        <div class="score"><span id="score">0 von 0 richtig</span><span class="dots" id="dots"></span></div>
+      </div>
+    </div>
+    <div class="card line-card">
+      <div class="line-head"><span class="neg">← Schulden</span><span class="pos">Guthaben →</span></div>
+      <p class="pick-hint">Du kannst deine Antwort auch direkt auf dem Zahlenstrahl antippen.</p>
+      <div class="line-scroll"><svg id="line-quiz" role="img" aria-label="Zahlenstrahl zum Antippen der Antwort"></svg></div>
+    </div>
+    <p class="feedback" id="feedback" hidden aria-live="polite"></p>
+  </section>
+
+  <!-- MERKREGEL -->
+  <section class="view" id="view-rule" role="tabpanel" aria-labelledby="tab-rule" hidden>
+    <div class="card">
+      <div class="dir">
+        <div class="r">Plus-Zahl addieren: auf dem Zahlenstrahl nach rechts →</div>
+        <div class="l">← Minus-Zahl addieren: auf dem Zahlenstrahl nach links</div>
+      </div>
+    </div>
+    <div class="rules">
+      <div class="card rule">
+        <div class="label">Fall 1</div>
+        <h2>Gleiche Vorzeichen</h2>
+        <p class="money">Guthaben + Guthaben = mehr Guthaben.<br>Schulden + Schulden = mehr Schulden.</p>
+        <ol>
+          <li>Rechne die Zahlen ohne Vorzeichen zusammen.</li>
+          <li>Das gemeinsame Vorzeichen bleibt.</li>
+        </ol>
+        <div class="ex">
+          <span><span class="pos">(+3)</span> + <span class="pos">(+4)</span> = <span class="pos">+7</span></span>
+          <span><span class="neg">(−3)</span> + <span class="neg">(−4)</span> = <span class="neg">−7</span></span>
+          <small>3 € Schulden und noch 4 € Schulden sind 7 € Schulden.</small>
+        </div>
+      </div>
+      <div class="card rule">
+        <div class="label">Fall 2</div>
+        <h2>Verschiedene Vorzeichen</h2>
+        <p class="money">Guthaben und Schulden heben sich auf. Was übrig bleibt, bestimmt das Ergebnis.</p>
+        <ol>
+          <li>Ziehe die kleinere Zahl (ohne Vorzeichen) von der größeren ab.</li>
+          <li>Das Ergebnis bekommt das Vorzeichen der Zahl, die ohne Vorzeichen größer ist.</li>
+        </ol>
+        <div class="ex">
+          <span><span class="pos">(+7)</span> + <span class="neg">(−3)</span> = <span class="pos">+4</span></span>
+          <span><span class="neg">(−7)</span> + <span class="pos">(+3)</span> = <span class="neg">−4</span></span>
+          <small>7 € Schulden, davon 3 € zurückgezahlt: Es bleiben 4 € Schulden.</small>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+const MIN=-10, MAX=10;
+const MINUS="−", NB=" ";
+const fmt=v=>v>0?"+"+v:v<0?MINUS+(-v):"0";
+const par=v=>v===0?"0":"("+fmt(v)+")";
+const eur=v=>fmt(v)+NB+"€";
+const e=n=>n+NB+"€";
+const cls=v=>v>0?"pos":v<0?"neg":"zero";
+const $=id=>document.getElementById(id);
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const pickOne=arr=>arr[Math.floor(Math.random()*arr.length)];
+const reduce=()=>window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- Zahlenstrahl ---------- */
+function NumberLine(svg,opts){
+  opts=opts||{};
+  const NS="http://www.w3.org/2000/svg", AY=140;
+  const X=v=>50+(v-MIN)*45;
+  const el=(t,a,p)=>{const n=document.createElementNS(NS,t);for(const k in a)n.setAttribute(k,a[k]);if(p)p.appendChild(n);return n;};
+  svg.setAttribute("viewBox","0 0 1000 192");
+  el("rect",{x:18,y:AY-15,width:X(0)-18,height:30,rx:15,class:"band-neg"},svg);
+  el("rect",{x:X(0),y:AY-15,width:982-X(0),height:30,rx:15,class:"band-pos"},svg);
+  el("rect",{x:X(0),y:AY-15,width:20,height:30,class:"band-pos"},svg);
+  el("line",{x1:22,y1:AY,x2:972,y2:AY,class:"axis"},svg);
+  el("polygon",{points:`986,${AY} 968,${AY-9} 968,${AY+9}`,class:"axis-head"},svg);
+  for(let v=MIN;v<=MAX;v++){
+    const z=v===0;
+    el("line",{x1:X(v),x2:X(v),y1:AY-(z?17:10),y2:AY+(z?17:10),class:"tick"+(z?" zero":"")},svg);
+    const t=el("text",{x:X(v),y:AY+42,class:"tl "+cls(v)},svg);t.textContent=fmt(v);
+  }
+  const arcsG=el("g",{},svg), spanG=el("g",{},svg);
+  const startDot=el("circle",{r:8,cy:AY,class:"start-dot",style:"display:none"},svg);
+  const ringG=el("g",{style:"display:none"},svg);
+  el("circle",{r:19,cy:AY,class:"ring"},ringG);
+  el("circle",{r:7,cy:AY,class:"ring-fill"},ringG);
+  const marker=el("g",{class:"marker zero"},svg);
+  el("path",{d:"M0 0 L-10 -24 L10 -24 Z"},marker);
+  el("circle",{cy:-42,r:25},marker);
+  const mt=el("text",{y:-35},marker);
+  if(opts.onPick){
+    for(let v=MIN;v<=MAX;v++){
+      const r=el("rect",{x:X(v)-22.5,y:50,width:45,height:140,rx:10,class:"pick"},svg);
+      r.addEventListener("click",()=>opts.onPick(v));
+    }
+  }
+  const place=(x,y)=>marker.setAttribute("transform",`translate(${x} ${y})`);
+  function label(v){mt.textContent=fmt(v);marker.setAttribute("class","marker "+cls(v));}
+  function setMarker(v){marker.style.display="";label(v);place(X(v),AY);}
+  function hideMarker(){marker.style.display="none";}
+  function clear(){arcsG.innerHTML="";spanG.innerHTML="";startDot.style.display="none";}
+  function setRing(v){if(v===null){ringG.style.display="none";return;}ringG.style.display="";ringG.setAttribute("transform",`translate(${X(v)} 0)`);}
+  function drawSpan(a,b){
+    spanG.innerHTML="";
+    const g=el("g",{class:"span "+cls(b)},spanG);
+    const x1=X(a),x2=X(a+b),d=Math.sign(b),y=36;
+    el("line",{x1:x1,x2:x1,y1:y-10,y2:y+10},g);
+    el("line",{x1:x1,x2:x2-d*12,y1:y,y2:y},g);
+    el("polygon",{points:`${x2},${y} ${x2-d*15},${y-9} ${x2-d*15},${y+9}`},g);
+    const t=el("text",{x:(x1+x2)/2,y:y-12},g);t.textContent=fmt(b);
+  }
+  function animate(a,b,instant){
+    return new Promise(res=>{
+      clear();
+      startDot.setAttribute("cx",X(a));startDot.style.display="";
+      const d=Math.sign(b),n=Math.abs(b),arcs=[];
+      for(let k=0;k<n;k++){
+        const x1=X(a+k*d),x2=X(a+(k+1)*d),cx=(x1+x2)/2,cy=AY-58;
+        const p=el("path",{d:`M${x1} ${AY} Q${cx} ${cy} ${x2} ${AY}`,class:"arc "+cls(b)},arcsG);
+        const len=p.getTotalLength();
+        p.style.strokeDasharray=len;p.style.strokeDashoffset=len;
+        arcs.push({p,len,x1,x2,cx,cy,from:a+k*d});
+      }
+      marker.style.display="";
+      const step=(instant||reduce())?0:(n>6?200:280);
+      const finish=()=>{arcs.forEach(o=>o.p.style.strokeDashoffset=0);setMarker(a+b);drawSpan(a,b);res();};
+      if(!step||n===0){finish();return;}
+      setMarker(a);
+      const total=n*step;let t0=null;
+      function frame(now){
+        if(t0===null)t0=now;
+        const el2=now-t0;
+        if(el2>=total){finish();return;}
+        const k=Math.min(n-1,Math.floor(el2/step)),p=(el2-k*step)/step;
+        for(let i=0;i<k;i++)arcs[i].p.style.strokeDashoffset=0;
+        const o=arcs[k];o.p.style.strokeDashoffset=o.len*(1-p);
+        const q=1-p;
+        place(q*q*o.x1+2*q*p*o.cx+p*p*o.x2, q*q*AY+2*q*p*o.cy+p*p*AY);
+        label(o.from+(p>.5?d:0));
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    });
+  }
+  return {setMarker,hideMarker,clear,animate,setRing,showStart(v){startDot.setAttribute("cx",X(v));startDot.style.display="";}};
+}
+
+/* ---------- Flatternde Geldscheine ---------- */
+function flutterBills(sign,count){
+  if(reduce()||!Element.prototype.animate)return;
+  const card=$("balance-card"),layer=$("bills"),big=$("bal");
+  const cw=card.clientWidth;
+  const tx=big.offsetLeft+big.offsetWidth/2, ty=big.offsetTop+big.offsetHeight/2;
+  const W=66,H=36;
+  for(let i=0;i<count;i++){
+    const b=document.createElement("div");
+    b.className="bill "+(sign>0?"pos":"neg");
+    b.textContent=(sign>0?"+1":MINUS+"1")+NB+"€";
+    layer.appendChild(b);
+    const sx=20+Math.random()*(cw-W-40), sy=-H-10-Math.random()*30;
+    const ex=tx-W/2+(Math.random()-.5)*Math.min(160,big.offsetWidth+40), ey=ty-H/2+(Math.random()-.5)*30;
+    const sway=30+Math.random()*30, dir=Math.random()<.5?-1:1;
+    const r0=(Math.random()-.5)*40;
+    const kf=[];
+    const steps=6;
+    for(let s=0;s<=steps;s++){
+      const t=s/steps, ease=t*t*(3-2*t);
+      const x=sx+(ex-sx)*ease+(s<steps?Math.sin(t*Math.PI*2.5)*sway*dir*(1-t):0);
+      const y=sy+(ey-sy)*t;
+      const rot=s<steps?r0+Math.sin(t*Math.PI*3)*28*dir:(Math.random()-.5)*16;
+      const flip=s<steps?Math.abs(Math.cos(t*Math.PI*3))*.6+.4:1;
+      kf.push({transform:`translate(${x}px,${y}px) rotate(${rot}deg) scaleY(${flip})`,opacity:s===0?0:1,offset:t*.82});
+    }
+    const last=kf[kf.length-1].transform;
+    kf.push({transform:last+" scale(.9)",opacity:0,offset:1});
+    const anim=b.animate(kf,{duration:1500+Math.random()*500,delay:i*110,easing:"linear",fill:"both"});
+    anim.onfinish=()=>b.remove();
+  }
+}
+
+/* ---------- Texte ---------- */
+function explain(a,b){
+  const r=a+b,A=Math.abs(a),B=Math.abs(b),R=Math.abs(r);
+  if(a===0)return b>0?`Das Konto stand auf 0 €. Jetzt hast du ${e(B)} Guthaben.`:`Das Konto stand auf 0 €. Jetzt hast du ${e(B)} Schulden.`;
+  if(a>0&&b>0)return `Guthaben und Guthaben: ${e(A)} und ${e(B)} sind zusammen ${e(R)} Guthaben.`;
+  if(a<0&&b<0)return `Schulden und Schulden: ${e(A)} und ${e(B)} sind zusammen ${e(R)} Schulden.`;
+  if(a>0){
+    if(r>0)return `Von deinen ${e(A)} Guthaben gehen ${e(B)} weg. Es bleiben ${e(R)} Guthaben.`;
+    if(r===0)return `Die ${e(B)} verbrauchen genau dein ganzes Guthaben. Kontostand: 0 €.`;
+    return `Dein Guthaben von ${e(A)} reicht nicht für ${e(B)}. Es fehlen ${e(R)}. Das sind ${e(R)} Schulden.`;
+  }
+  if(r<0)return `Mit den ${e(B)} zahlst du einen Teil deiner ${e(A)} Schulden zurück. Es bleiben ${e(R)} Schulden.`;
+  if(r===0)return `Mit den ${e(B)} zahlst du alle ${e(A)} Schulden zurück. Kontostand: 0 €.`;
+  return `Von den ${e(B)} zahlst du zuerst deine ${e(A)} Schulden zurück. Es bleiben ${e(R)} Guthaben.`;
+}
+function eqHTML(a,b,r){
+  return `<span class="${cls(a)}">${par(a)}</span><span class="op">+</span><span class="${cls(b)}">${par(b)}</span><span class="op">=</span>`+
+    (r===null?`<span class="op">?</span>`:`<span class="${cls(r)}">${fmt(r)}</span>`);
+}
+function statusText(v){return v>0?"im Plus: Guthaben":v<0?"im Minus: Schulden":"ausgeglichen";}
+
+/* ---------- Geldbörse ---------- */
+function tok(v,extra){const s=document.createElement("span");s.className="tok "+(v>0?"coin":"note")+(extra?" "+extra:"");s.textContent=v>0?"+1":MINUS+"1";return s;}
+function renderWallet(box,v){
+  box.innerHTML="";
+  if(v===0){const s=document.createElement("span");s.className="empty";s.textContent="Leer: keine Münzen, keine Schulden.";box.appendChild(s);return;}
+  for(let i=0;i<Math.abs(v);i++)box.appendChild(tok(Math.sign(v)));
+}
+function animateWallet(box,a,b,instant){
+  return new Promise(res=>{
+    if(instant||reduce()){renderWallet(box,a+b);res();return;}
+    box.innerHTML="";
+    const old=[],inc=[];
+    for(let i=0;i<Math.abs(a);i++){const t=tok(Math.sign(a));old.push(t);box.appendChild(t);}
+    if(a!==0){const s=document.createElement("span");s.className="plus-sep";s.textContent="+";box.appendChild(s);}
+    for(let i=0;i<Math.abs(b);i++){const t=tok(Math.sign(b),"new");t.style.animationDelay=(i*60)+"ms";inc.push(t);box.appendChild(t);}
+    const wait=500+Math.abs(b)*60;
+    if(Math.sign(a)*Math.sign(b)<0){
+      const k=Math.min(old.length,inc.length);
+      setTimeout(()=>{
+        for(let i=0;i<k;i++){
+          const o=old[old.length-1-i],n=inc[i];
+          [o,n].forEach(t=>{t.style.animationDelay=(i*70)+"ms";t.classList.remove("new");t.classList.add("gone");});
+        }
+        setTimeout(()=>{renderWallet(box,a+b);res();},650+k*70);
+      },wait);
+    } else setTimeout(()=>{renderWallet(box,a+b);res();},wait+250);
+  });
+}
+
+/* ---------- Ausprobieren ---------- */
+const play={start:3,bal:3,amt:5,busy:false};
+const linePlay=NumberLine($("line-play"));
+const plusReasons=["Taschengeld","Geschenk von Oma","Rasen gemäht","Flohmarkt-Verkauf","Zeugnisgeld","Babysitten","Pfandflaschen"];
+const minusReasons=["Kinokarte","Eis mit Freunden","Comicheft","Schwimmbad","Geburtstagsgeschenk","Sticker-Album","Busfahrkarte"];
+
+function showBalance(v){
+  const b=$("bal");b.textContent=eur(v);b.className="big "+cls(v);
+  const s=$("status");s.textContent=statusText(v);s.className="status "+cls(v);
+}
+function addRow(text,amt,bal,fresh){
+  const tr=document.createElement("tr");if(fresh)tr.className="fresh";
+  tr.innerHTML=`<td></td><td class="num ${amt===null?"":cls(amt)}">${amt===null?"":eur(amt)}</td><td class="num ${cls(bal)}">${eur(bal)}</td>`;
+  tr.firstChild.textContent=text;
+  $("stmt").appendChild(tr);
+  const sc=$("stmt-scroll");sc.scrollTop=sc.scrollHeight;
+}
+function updateControls(){
+  const n=play.amt;
+  $("amt").textContent=e(n);
+  $("bs-plus").textContent="+"+n+NB+"€";$("bs-minus").textContent=MINUS+n+NB+"€";
+  const okP=play.bal+n<=MAX,okM=play.bal-n>=MIN;
+  $("book-plus").disabled=play.busy||!okP;
+  $("book-minus").disabled=play.busy||!okM;
+  $("range-hint").hidden=okP&&okM;
+  $("amt-dec").disabled=n<=1;$("amt-inc").disabled=n>=10;
+  $("start").textContent=eur(play.start);
+  $("start-dec").disabled=play.start<=MIN;$("start-inc").disabled=play.start>=MAX;
+  $("reopen").disabled=play.busy;
+}
+function openAccount(v){
+  play.start=v;play.bal=v;
+  $("stmt").innerHTML="";addRow("Kontoeröffnung",null,v,false);
+  showBalance(v);
+  $("eq").innerHTML=`<span class="op">Start:</span> <span class="${cls(v)}">${fmt(v)}</span>`;
+  $("explain").textContent="Wähle einen Betrag und buche: Kommt Geld dazu, oder kommen Schulden dazu?";
+  linePlay.clear();linePlay.setMarker(v);
+  renderWallet($("wallet"),v);
+  updateControls();
+}
+async function book(sign,instant){
+  if(play.busy)return;
+  const a=play.bal,b=sign*play.amt,r=a+b;
+  if(r<MIN||r>MAX)return;
+  play.busy=true;updateControls();
+  $("eq").innerHTML=eqHTML(a,b,null);
+  $("explain").textContent=" ";
+  if(!instant)flutterBills(sign,Math.abs(b));
+  await Promise.all([linePlay.animate(a,b,instant),animateWallet($("wallet"),a,b,instant)]);
+  play.bal=r;
+  showBalance(r);
+  if(!instant&&!reduce()){const bg=$("bal");bg.classList.remove("bump");void bg.offsetWidth;bg.classList.add("bump");}
+  $("eq").innerHTML=eqHTML(a,b,r);
+  $("explain").textContent=explain(a,b);
+  addRow(pickOne(b>0?plusReasons:minusReasons),b,r,!instant);
+  play.busy=false;updateControls();
+}
+$("amt-dec").onclick=()=>{play.amt=Math.max(1,play.amt-1);updateControls();};
+$("amt-inc").onclick=()=>{play.amt=Math.min(10,play.amt+1);updateControls();};
+$("start-dec").onclick=()=>{play.start=Math.max(MIN,play.start-1);updateControls();};
+$("start-inc").onclick=()=>{play.start=Math.min(MAX,play.start+1);updateControls();};
+$("reopen").onclick=()=>openAccount(play.start);
+$("book-plus").onclick=()=>book(1);
+$("book-minus").onclick=()=>book(-1);
+
+/* ---------- Üben ---------- */
+const quiz={a:0,b:0,ans:0,checked:false,tip:false,mode:"story",no:0,right:0,total:0,hist:[],busy:false};
+const lineQuiz=NumberLine($("line-quiz"),{onPick:v=>{if(quiz.checked||quiz.busy)return;quiz.ans=v;showAns();}});
+const names=["Lena","Ben","Aylin","Jonas","Mia","Elias","Sophie","Noah","Emma","Luis","Hannah","Mehmet"];
+const plusStory=[
+  n=>`Dann bekommt ${n} ${"{B}"} Taschengeld aufs Konto.`,
+  n=>`Dann überweist Oma ${"{B}"} auf das Konto.`,
+  n=>`Dann verdient ${n} ${"{B}"} beim Zeitungaustragen.`,
+  n=>`Dann bekommt ${n} ${"{B}"} für Spielsachen vom Flohmarkt.`
+];
+const minusStory=[
+  n=>`Dann bezahlt ${n} eine Kinokarte für ${"{B}"} mit der Bankkarte.`,
+  n=>`Dann kauft ${n} ein Buch für ${"{B}"} und zahlt mit der Bankkarte.`,
+  n=>`Dann werden ${"{B}"} für das Schwimmbad vom Konto abgebucht.`,
+  n=>`Dann zahlt ${n} ${"{B}"} für den Klassenausflug vom Konto.`
+];
+function storyHTML(a,b){
+  const n=pickOne(names),gen=/[sxzß]$/.test(n)?n+"’":n+"s";
+  const A=Math.abs(a),B=Math.abs(b);
+  let s;
+  if(a>0)s=`${n} hat <strong>${e(A)} Guthaben</strong> auf dem Konto. `;
+  else if(a<0)s=`${gen} Konto ist im Minus: ${n} hat <strong>${e(A)} Schulden</strong>. `;
+  else s=`${gen} Konto steht auf genau <strong>0 €</strong>. `;
+  s+=pickOne(b>0?plusStory:minusStory)(n).replace("{B}",`<strong>${e(B)}</strong>`);
+  return s+" Wie hoch ist der Kontostand jetzt?";
+}
+function newTask(){
+  let a,b;
+  do{a=rnd(-8,8);b=rnd(-9,9);}while(b===0||a+b<MIN||a+b>MAX||(a===0&&Math.random()<.7));
+  quiz.a=a;quiz.b=b;quiz.ans=0;quiz.checked=false;quiz.tip=false;quiz.no++;
+  $("task-no").textContent="Aufgabe "+quiz.no;
+  $("story").innerHTML=storyHTML(a,b);
+  $("q-eq").innerHTML=eqHTML(a,b,null);
+  $("tip").hidden=true;$("feedback").hidden=true;
+  lineQuiz.clear();lineQuiz.hideMarker();
+  renderMode();showAns();
+}
+function renderMode(){
+  const st=quiz.mode==="story";
+  $("mode-story").setAttribute("aria-pressed",st);$("mode-eq").setAttribute("aria-pressed",!st);
+  $("story").hidden=!st;
+  $("q-eq").hidden=st&&!quiz.tip&&!quiz.checked;
+}
+function showAns(){
+  const o=$("ans");o.textContent=eur(quiz.ans);o.className=cls(quiz.ans);
+  lineQuiz.setRing(quiz.checked?null:quiz.ans);
+  const lock=quiz.checked||quiz.busy;
+  $("ans-dec").disabled=lock||quiz.ans<=MIN;$("ans-inc").disabled=lock||quiz.ans>=MAX;
+  $("check").disabled=lock;$("hint-btn").disabled=lock||quiz.tip;
+}
+function showTip(){
+  quiz.tip=true;
+  const {a,b}=quiz,n=Math.abs(b);
+  $("tip").textContent=`Tipp: Der Kontostand am Anfang ist ${eur(a)}. Starte dort und gehe ${n} ${n===1?"Schritt":"Schritte"} nach ${b>0?"rechts":"links"}.`;
+  $("tip").hidden=false;
+  lineQuiz.showStart(a);
+  renderMode();showAns();
+}
+async function check(){
+  if(quiz.checked||quiz.busy)return;
+  const {a,b,ans}=quiz,r=a+b,ok=ans===r;
+  quiz.busy=true;showAns();
+  await lineQuiz.animate(a,b);
+  quiz.busy=false;quiz.checked=true;
+  quiz.total++;if(ok)quiz.right++;
+  quiz.hist.push(ok);if(quiz.hist.length>10)quiz.hist.shift();
+  $("q-eq").innerHTML=eqHTML(a,b,r);
+  const f=$("feedback");f.hidden=false;f.className="feedback "+(ok?"ok":"bad");
+  f.innerHTML=`<b></b><span></span>`;
+  f.firstChild.textContent=ok?`Richtig! Der Kontostand ist ${eur(r)}.`:`Noch nicht ganz. Du hast ${eur(ans)} gewählt, richtig ist ${eur(r)}.`;
+  f.lastChild.textContent=explain(a,b);
+  $("score").textContent=`${quiz.right} von ${quiz.total} richtig`;
+  $("dots").innerHTML=quiz.hist.map(x=>`<span class="dot ${x?"ok":"bad"}"></span>`).join("");
+  renderMode();showAns();
+  $("next").focus({preventScroll:true});
+}
+$("ans-dec").onclick=()=>{quiz.ans=Math.max(MIN,quiz.ans-1);showAns();};
+$("ans-inc").onclick=()=>{quiz.ans=Math.min(MAX,quiz.ans+1);showAns();};
+$("check").onclick=check;
+$("hint-btn").onclick=showTip;
+$("next").onclick=newTask;
+$("mode-story").onclick=()=>{quiz.mode="story";renderMode();};
+$("mode-eq").onclick=()=>{quiz.mode="eq";renderMode();};
+
+/* ---------- Tabs ---------- */
+document.querySelectorAll(".tabs button").forEach(btn=>{
+  btn.addEventListener("click",()=>{
+    document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-selected",b===btn));
+    ["play","quiz","rule"].forEach(v=>$("view-"+v).hidden=v!==btn.dataset.view);
+  });
+});
+
+/* ---------- Aufgeräumt-Modus ---------- */
+function setFocus(on){
+  document.querySelector(".app").classList.toggle("focus",on);
+  $("focus-btn").setAttribute("aria-pressed",on);
+  try{localStorage.setItem("konto-focus",on?"1":"0");}catch(err){}
+}
+$("focus-btn").onclick=()=>setFocus($("focus-btn").getAttribute("aria-pressed")!=="true");
+try{if(localStorage.getItem("konto-focus")==="1")setFocus(true);}catch(err){}
+
+/* ---------- Start: Beispielkonto ---------- */
+openAccount(3);
+play.amt=5;
+const keepReasons=minusReasons.slice();minusReasons.length=0;minusReasons.push("Kinokarte");
+book(-1,true).then(()=>{minusReasons.length=0;keepReasons.forEach(x=>minusReasons.push(x));updateControls();});
+newTask();
+})();
+</script>
+
+</body></html>

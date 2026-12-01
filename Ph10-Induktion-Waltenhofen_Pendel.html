@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Waltenhofen-Pendel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: Physik-Sammlung, ruhig und genau
+   IDEA das Versuchsgerät aus dem Physikraum: Stativ, U-Eisenkern mit Spulen, Pendel mit Wechseleinsätzen
+   PICTURE die Apparatur in 3D, frei drehbar, Wirbelströme als wandernde Ladungen, darunter das θ(t)-Diagramm
+   COLOUR weiß / Nacht-Graphit, Stahlgrau für Eisen, Kupfer für Spulen, Nord rot, Süd grün, Feld blau, Wirbelstrom gelb
+   TYPE Barlow Semi Condensed (Titel) + Barlow
+   LAYOUT Laptop: 3D-Bühne links groß, Bedienpult rechts; darunter Diagramm + Messprotokoll; Handy: Titel, Bühne, Pult */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--panel:light-dark(#eef0ee,#1b1e22);--line:light-dark(#d9dcd8,#2e3339);--ink:light-dark(#16191d,#e9ebee);--mute:light-dark(#5b636b,#9aa3ad);--copper:light-dark(#b85f22,#e08a4c);--steel:light-dark(#5f6c78,#7d8a97);--field:light-dark(#1f63d6,#6ea2ff);--eddy:light-dark(#e09a00,#ffc63d);--n:#d7263d;--s:#1f9a55;--grid:light-dark(#e6e8e5,#262a2f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Semi Condensed",Barlow,sans-serif;letter-spacing:-.01em;margin:0}
+h1{font-size:clamp(32px,4.4vw,46px);line-height:1.05;text-wrap:balance}
+h2{font-size:26px;line-height:1.15;margin-bottom:10px}
+h3{font-size:17px;display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,3vw)}
+header{padding:22px 0 14px}
+header p{margin:6px 0 0;color:var(--mute);max-width:68ch}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:stretch}
+.stage{position:relative;min-height:600px;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.hint{position:absolute;left:14px;bottom:10px;right:14px;font-size:13px;color:var(--mute);pointer-events:none}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:15px;padding:20px;text-align:center}
+.views{position:absolute;left:12px;top:12px;background:var(--bg);z-index:2}
+.views button{min-height:36px;padding:0 12px;font-size:14px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:16px}
+.grp{display:flex;flex-direction:column;gap:8px}
+.grp+.grp{border-top:1px solid var(--line);padding-top:14px}
+output{font:600 17px Barlow,sans-serif;color:var(--copper);white-space:nowrap}
+.sw{display:flex;align-items:center;gap:12px;min-height:40px;cursor:pointer}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.sw span{flex:none;width:48px;height:28px;border-radius:14px;background:var(--line);position:relative;transition:background .2s}
+.sw span::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:transform .2s}
+.sw input:checked+span{background:var(--copper)}
+.sw input:checked+span::after{transform:translateX(20px)}
+.sw input:focus-visible+span{outline:2px solid var(--field);outline-offset:2px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{font:500 15px Barlow,sans-serif;min-height:40px;border:0;background:transparent;color:var(--ink);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:disabled{opacity:.4;cursor:default}
+button:focus-visible{outline:2px solid var(--field);outline-offset:-2px}
+input[type=range]{width:100%;height:32px;accent-color:var(--copper);cursor:pointer}
+.ins{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.ins button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:500 13px/1.2 Barlow,sans-serif;cursor:pointer;min-height:44px;text-align:center}
+.ins button[aria-pressed=true]{border-color:var(--copper);box-shadow:inset 0 0 0 1px var(--copper)}
+.ins svg{width:44px;height:38px}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.btn{font:600 15px Barlow,sans-serif;min-height:44px;border-radius:10px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+.btn.alt{background:transparent;color:var(--ink)}
+.read{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin:0}
+.read div{display:flex;flex-direction:column}
+.read dt{font-size:13px;color:var(--mute)}
+.read dd{margin:0;font:600 20px Barlow,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lower{margin:18px 0 32px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.fig{position:relative;height:220px}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.small{font-size:13px;color:var(--mute)}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}.stage{min-height:500px}}
+@media(max-width:600px){.stage{min-height:420px}@media(prefers-reduced-motion:reduce){.sw span,.sw span::after{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>Waltenhofen-Pendel</h1>
+<p>Eine Metallplatte schwingt durch das Feld eines Elektromagneten. Ziehe das Pendel zur Seite, lass los und vergleiche, wie stark die Wirbelströme bremsen.</p>
+</header>
+
+<div class="main">
+<div class="stage" id="stage">
+<div class="seg views" id="views" role="group" aria-label="Ansicht"><button type="button" data-v="0" aria-pressed="true">Schräg</button><button type="button" data-v="1" aria-pressed="false">Vorne</button><button type="button" data-v="2" aria-pressed="false">Seite</button></div>
+<div class="load" id="load">3D-Modell wird geladen …</div>
+<div class="hint">Pendel ziehen und loslassen · Hintergrund ziehen zum Drehen · Mausrad oder zwei Finger zum Zoomen</div>
+</div>
+
+<section class="panel" aria-label="Bedienpult">
+<div class="grp">
+<h3>Spulen</h3>
+<label class="sw"><input type="checkbox" id="c1" checked><span></span>Strom ein</label>
+<div class="seg" id="pol" role="group" aria-label="Polung">
+<button type="button" data-v="1" aria-pressed="true">N vorn</button><button type="button" data-v="-1" aria-pressed="false">S vorn (umgepolt)</button>
+</div>
+</div>
+<div class="grp">
+<h3><label for="cur">Stromstärke</label><output id="iout">2,5 A</output></h3>
+<input type="range" id="cur" min="0" max="4" step="0.1" value="2.5">
+</div>
+<div class="grp">
+<h3>Einsatz im Pendel</h3>
+<div class="ins" id="ins"></div>
+</div>
+<div class="grp">
+<h3><label for="ang">Startwinkel</label><output id="aout">45°</output></h3>
+<input type="range" id="ang" min="10" max="80" step="1" value="45">
+<div class="btns"><button class="btn" type="button" id="go">Auslenken &amp; los</button><button class="btn alt" type="button" id="stop">Anhalten</button></div>
+<div class="seg" id="spd" role="group" aria-label="Zeitablauf"><button type="button" data-v="1" aria-pressed="true">Echtzeit</button><button type="button" data-v="0.25" aria-pressed="false">Zeitlupe ¼</button></div>
+</div>
+<dl class="read">
+<div><dt>Flussdichte im Spalt</dt><dd id="rB">–</dd></div>
+<div><dt>Auslenkung</dt><dd id="rT">–</dd></div>
+<div><dt>Durchflutung</dt><dd id="rN">–</dd></div>
+<div><dt>Zeit seit Loslassen</dt><dd id="rS">–</dd></div>
+</dl>
+</section>
+</div>
+
+<div class="lower">
+<div class="card">
+<h3>Auslenkung über der Zeit <span class="small">letzte 20 s</span></h3>
+<div class="fig"><canvas id="chart" aria-label="Diagramm Auslenkung über der Zeit"></canvas></div>
+</div>
+</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const INS={
+ alu:{name:'Alu voll',full:'Aluplatte, voll',k:1,mat:'alu',shape:'full'},
+ loch:{name:'Alu gelocht',full:'Aluplatte, gelocht',k:0.45,mat:'alu',shape:'holes'},
+ kamm:{name:'Alu geschlitzt',full:'Aluplatte, geschlitzt',k:0.07,mat:'alu',shape:'comb'},
+ ring:{name:'Lochscheibe',full:'Lochscheibe (Ring)',k:0.12,mat:'alu',shape:'ring'},
+ cu:{name:'Kupfer voll',full:'Kupferplatte, voll',k:0.6,mat:'cu',shape:'full'},
+ pvc:{name:'Kunststoff',full:'Kunststoffplatte',k:0,mat:'pvc',shape:'full'}
+};
+// Geometrie in Metern
+const L=0.35,PW=0.12,PH=0.10,P=0.06,PHH=0.05,RO=0.055,RI=0.038,PIV=0.5,YC=PIV-L,GAP=0.024;
+const SO=RO*Math.sqrt(Math.PI),SI=RI*Math.sqrt(Math.PI);
+const W0=Math.sqrt(9.81/L),K=60,KR=1.0,N=600,AIR=0.06;
+const S={th:0.35,om:0,on:true,pol:1,I:2.5,ins:'alu',start:45,speed:1,drag:false,t:0,run:null,hist:[],phE:0,phR:0};
+const $=id=>document.getElementById(id);
+const de=(v,d)=>v.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
+const C={};
+
+function theta(){return S.on?2*N*S.I*S.pol:0}
+function field(){return 1.25*Math.tanh(theta()/4000)}
+function ov(th,a,b){
+ const px=L*Math.sin(th),x=Math.max(0,Math.min(px+a/2,P/2)-Math.max(px-a/2,-P/2))/P;
+ const py=L*(Math.cos(th)-1),y=Math.max(0,Math.min(py+b/2,PHH/2)-Math.max(py-b/2,-PHH/2))/PHH;
+ return x*y;
+}
+function dHole(th){const e=1e-3;return(ov(th+e,SI,SI)-ov(th-e,SI,SI))/(2*e)}
+function gEddy(th){
+ const B=field(),it=INS[S.ins];
+ if(it.shape==='ring')return K*B*B*it.k*Math.max(0,ov(th,SO,SO)-ov(th,SI,SI))+KR*B*B*dHole(th)**2;
+ return K*B*B*it.k*ov(th,PW,PH);
+}
+function amp(){const E=(1-Math.cos(S.th))+S.om*S.om/(2*W0*W0);return Math.acos(Math.max(-1,1-E))}
+function colors(){
+ const cs=getComputedStyle(document.documentElement),tmp=document.createElement('span');document.body.appendChild(tmp);
+ for(const k of['bg','panel','line','ink','mute','copper','steel','field','eddy','n','s','grid']){tmp.style.color=cs.getPropertyValue('--'+k).trim();C[k]=getComputedStyle(tmp).color}
+ tmp.remove();if(window.onTheme)onTheme();
+}
+
+/* ---------- Diagramm & Protokoll ---------- */
+const ch=$('chart'),c2=ch.getContext('2d');let CW=0,CH=0,CD=1;
+function sizeChart(){const r=ch.getBoundingClientRect();CD=devicePixelRatio||1;CW=r.width;CH=r.height;ch.width=Math.round(CW*CD);ch.height=Math.round(CH*CD)}
+const roC=new ResizeObserver(sizeChart);roC.observe(ch);
+function drawChart(){
+ if(!CW)return;const c=c2;c.setTransform(CD,0,0,CD,0,0);c.clearRect(0,0,CW,CH);
+ const ml=38,mr=8,mt=8,mb=24,pw=CW-ml-mr,ph=CH-mt-mb,span=20,tEnd=Math.max(span,S.t),t0=tEnd-span;
+ let mx=S.start;for(const q of S.hist)mx=Math.max(mx,Math.abs(q[1]));
+ const lim=Math.max(15,Math.ceil(mx/15)*15),X=t=>ml+(t-t0)/span*pw,Y=v=>mt+ph/2-v/lim*ph/2;
+ c.font='13px Barlow,sans-serif';c.fillStyle=C.mute;c.strokeStyle=C.grid;c.lineWidth=1;c.textAlign='right';
+ for(const v of[-lim,0,lim]){c.beginPath();c.moveTo(ml,Y(v));c.lineTo(CW-mr,Y(v));c.stroke();c.fillText(v+'°',ml-6,Y(v)+4)}
+ c.textAlign='center';
+ for(let t=Math.ceil(t0/5)*5;t<=tEnd;t+=5){if(CW<520&&t%10)continue;c.fillText(de(t,0)+' s',X(t),CH-6)}
+ c.strokeStyle=C.copper;c.lineWidth=2;c.beginPath();let f=true;
+ for(const q of S.hist){if(q[0]<t0)continue;const x=X(q[0]),y=Y(q[1]);f?c.moveTo(x,y):c.lineTo(x,y);f=false}
+ c.stroke();
+}
+function release(){S.om=0;S.run={t0:S.t}}
+function readout(){
+ $('rB').textContent=de(Math.abs(field()),2)+' T';
+ $('rT').textContent=de(S.th*180/Math.PI,1)+'°';
+ $('rN').textContent=de(Math.abs(theta()),0)+' A';
+ $('rS').textContent=S.run?de(S.t-S.run.t0,1)+' s':'–';
+}
+function ui(){
+ $('iout').textContent=de(S.I,1)+' A';$('aout').textContent=S.start+'°';
+ for(const b of $('pol').children){b.disabled=!S.on;b.setAttribute('aria-pressed',String(+b.dataset.v===S.pol))}
+ for(const b of $('spd').children)b.setAttribute('aria-pressed',String(+b.dataset.v===S.speed));
+ for(const b of $('ins').children)b.setAttribute('aria-pressed',String(b.dataset.k===S.ins));
+ if(window.onUi)onUi();
+}
+const icon=k=>{const it=INS[k],f=it.mat==='cu'?'#c9733a':it.mat==='pvc'?'rgba(150,200,240,.6)':'#b6bec5';
+ let d='M4 8h36v28H4z';
+ if(it.shape==='ring')d='M22 8a14 14 0 1 0 0.01 0zM22 13a9 9 0 1 1 -0.01 0z';
+ if(it.shape==='comb')for(let i=1;i<=5;i++){const x=4+i*6;d+=`M${x} 16h1.5v20h-1.5z`}
+ if(it.shape==='holes')for(let i=0;i<4;i++)for(let j=0;j<2;j++){const x=8.5+i*9,y=15+j*14;d+=`M${x+2.6} ${y}a2.6 2.6 0 1 0 -5.2 0a2.6 2.6 0 1 0 5.2 0z`}
+ return `<svg viewBox="0 0 44 38" aria-hidden="true"><rect x="20" y="0" width="4" height="9" fill="currentColor" opacity=".5"/><path fill-rule="evenodd" fill="${f}" stroke="rgba(0,0,0,.35)" d="${d}"/></svg>`};
+$('ins').innerHTML=Object.keys(INS).map(k=>`<button type="button" data-k="${k}">${icon(k)}${INS[k].name}</button>`).join('');
+$('ins').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.ins=b.dataset.k;ui()});
+$('c1').addEventListener('change',e=>{S.on=e.target.checked;ui()});
+$('pol').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;S.pol=+b.dataset.v;ui()});
+$('spd').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.speed=+b.dataset.v;ui()});
+$('cur').addEventListener('input',e=>{S.I=+e.target.value;ui()});
+$('ang').addEventListener('input',e=>{S.start=+e.target.value;ui()});
+$('go').addEventListener('click',()=>{S.th=S.start*Math.PI/180;release()});
+$('stop').addEventListener('click',()=>{S.th=0;S.om=0;S.run=null});
+const mo=new MutationObserver(colors);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',colors);
+
+function step(dt){
+ if(S.drag){S.t+=dt;return}
+ S.om+=-W0*W0*Math.sin(S.th)*dt;S.om*=Math.exp(-(AIR+gEddy(S.th))*dt);S.th+=S.om*dt;S.t+=dt;
+}
+
+/* ---------- 3D-Szene ---------- */
+const stage=$('stage');
+if(!window.THREE){$('load').textContent='Das 3D-Modell konnte nicht geladen werden. Bitte Seite neu laden.';}
+else{
+$('load').remove();
+const T=THREE;
+const R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio||1,2));
+R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.outputEncoding=T.sRGBEncoding;
+stage.prepend(R.domElement);R.domElement.setAttribute('aria-label','3D-Versuchsaufbau Waltenhofen-Pendel');
+const scene=new T.Scene();
+const cam=new T.PerspectiveCamera(32,1,0.01,20);
+const VIEWS=[[0.78,0.46,0.74],[0,0.3,1.2],[1.15,0.24,0.02]],TGT=new T.Vector3(0,0.24,0);
+cam.position.set(...VIEWS[0]);
+
+scene.add(new T.HemisphereLight(0xffffff,0x8090a0,0.75));
+const sun=new T.DirectionalLight(0xffffff,0.9);sun.position.set(0.6,1.2,0.8);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-0.7,right:0.7,top:0.7,bottom:-0.7,near:0.1,far:3});sun.shadow.bias=-0.0005;
+scene.add(sun);const fill=new T.DirectionalLight(0xffffff,0.35);fill.position.set(-0.8,0.4,-0.5);scene.add(fill);
+
+const M=(o)=>new T.MeshStandardMaterial(o);
+const iron=M({color:0x6b7784,metalness:0.55,roughness:0.45}),dark=M({color:0x3a4048,metalness:0.4,roughness:0.5});
+const add=(g,m,x,y,z,p=scene)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;p.add(o);return o};
+// Tisch-Schatten & Grundplatte
+const ground=new T.Mesh(new T.PlaneGeometry(6,6),new T.ShadowMaterial({opacity:0.18}));ground.rotation.x=-Math.PI/2;ground.position.y=-0.032;ground.receiveShadow=true;scene.add(ground);
+// Tischplatte mit heller Holzmaserung
+const wood=(()=>{const c=document.createElement('canvas');c.width=1024;c.height=512;const x=c.getContext('2d');
+ let sd=7;const rnd=()=>(sd=sd*16807%2147483647)/2147483647;
+ x.fillStyle='#e6cfa6';x.fillRect(0,0,1024,512);
+ for(let i=0;i<140;i++){const y0=rnd()*512,amp=4+rnd()*10,fr=0.004+rnd()*0.006,ph=rnd()*6;
+  x.strokeStyle=`rgba(${150+rnd()*40|0},${100+rnd()*30|0},${55+rnd()*20|0},${0.06+rnd()*0.16})`;x.lineWidth=0.6+rnd()*2.2;
+  x.beginPath();for(let px=0;px<=1024;px+=8){const y=y0+amp*Math.sin(px*fr+ph)+3*Math.sin(px*0.031+ph*2);px?x.lineTo(px,y):x.moveTo(px,y)}x.stroke()}
+ for(let k=0;k<2;k++){const kx=200+rnd()*600,ky=80+rnd()*350;for(let r=3;r<34;r+=3){x.strokeStyle=`rgba(140,90,45,${0.25-r*0.006})`;x.lineWidth=1.2;x.beginPath();x.ellipse(kx,ky,r*2.4,r*0.8,0,0,7);x.stroke()}}
+ const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.anisotropy=8;return t})();
+add(new T.BoxGeometry(0.9,0.03,0.46),M({map:wood,roughness:0.65,metalness:0}),-0.06,-0.015,-0.02);
+// Stativ
+add(new T.CylinderGeometry(0.008,0.008,0.56,20),iron,-0.32,0.28,-0.1);
+const arm=add(new T.CylinderGeometry(0.007,0.007,0.32,20),iron,-0.16,PIV+0.01,-0.1);arm.rotation.z=Math.PI/2;
+add(new T.BoxGeometry(0.03,0.03,0.03),dark,-0.32,PIV+0.01,-0.1);
+const axle=add(new T.CylinderGeometry(0.004,0.004,0.12,16),iron,0,PIV,-0.045);axle.rotation.x=Math.PI/2;
+add(new T.BoxGeometry(0.03,0.03,0.025),dark,0,PIV+0.01,-0.1);
+// Magnet: geschlossener Rahmenkern (Joch), oben mit Luftspalt
+const DX=0.06,TB=0.045,LW=0.042,ZL=0.075,ZO=ZL+LW/2,CAP=0.022;
+const coreM=M({color:0x0c0d0f,metalness:0.25,roughness:0.55});
+add(new T.BoxGeometry(DX,TB,2*ZO),coreM,0,TB/2,0);
+const legTop=YC-PHH/2;
+for(const sz of[1,-1]){
+ add(new T.BoxGeometry(DX,legTop-TB,LW),coreM,0,TB+(legTop-TB)/2,sz*ZL);
+ const zin=GAP/2+CAP,len=ZO-zin;
+ add(new T.BoxGeometry(DX,PHH,len),coreM,0,YC,sz*(zin+len/2));
+ for(const[yb,zb]of[[TB/2,ZL],[YC,ZL+0.006]])for(const xs of[1,-1]){const bt=add(new T.CylinderGeometry(0.0055,0.0055,0.004,6),dark,xs*(DX/2+0.002),yb,sz*zb);bt.rotation.z=Math.PI/2}
+}
+// Polenden am Spalt, eingefärbt und beschriftet
+const poles=[1,-1].map(sz=>{
+ const m=M({color:0x0c0d0f,metalness:0.25,roughness:0.55});
+ add(new T.BoxGeometry(DX,PHH,CAP),m,0,YC,sz*(GAP/2+CAP/2));
+ const c=document.createElement('canvas');c.width=128;c.height=256;const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;
+ const lm=new T.MeshBasicMaterial({map:t,transparent:true,depthWrite:false});
+ for(const xs of[1,-1]){const q=new T.Mesh(new T.PlaneGeometry(CAP*0.9,PHH*0.9),lm);q.position.set(xs*(DX/2+0.0006),YC,sz*(GAP/2+CAP/2));q.rotation.y=xs*Math.PI/2;scene.add(q)}
+ return{m,c,t,cur:'-'}});
+function setPole(p,ch,col){if(p.cur===ch)return;p.cur=ch;const x=p.c.getContext('2d');x.clearRect(0,0,128,256);
+ if(ch){x.fillStyle='#fff';x.font='700 130px "Barlow Semi Condensed", Barlow, sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(ch,64,136)}
+ p.t.needsUpdate=true;p.m.color.set(col)}
+// Spulen auf den Schenkeln
+const tc=document.createElement('canvas');tc.width=16;tc.height=256;{const x=tc.getContext('2d');for(let i=0;i<64;i++){x.fillStyle=i%2?'#a85a25':'#d58a50';x.fillRect(0,i*4,16,4)}}
+const ctex=new T.CanvasTexture(tc);ctex.encoding=T.sRGBEncoding;
+const coilH=legTop-TB-0.014,coilY=TB+(legTop-TB)/2;
+const coilM=M({map:ctex,metalness:0.6,roughness:0.35,emissive:0xff7a20,emissiveIntensity:0});
+const bobM=M({color:0x1d2024,roughness:0.7});
+for(const sz of[1,-1]){
+ add(new T.BoxGeometry(DX+0.026,coilH,LW+0.026),coilM,0,coilY,sz*ZL);
+ for(const dy of[-1,1])add(new T.BoxGeometry(DX+0.036,0.005,LW+0.036),bobM,0,coilY+dy*(coilH/2+0.0025),sz*ZL);
+}
+// Feldlinien
+const FL=[],coneG=new T.ConeGeometry(0.0022,0.006,10),flm=new T.LineBasicMaterial({transparent:true}),fcm=new T.MeshBasicMaterial({transparent:true});
+for(let i=0;i<8;i++)for(let j=0;j<3;j++){
+ const x=-P*0.42+P*0.84*(i+0.5)/8,y=YC-PHH*0.35+PHH*0.7*j/2;
+ const g=new T.BufferGeometry().setFromPoints([new T.Vector3(x,y,-GAP/2),new T.Vector3(x,y,GAP/2)]);
+ const ln=new T.Line(g,flm);scene.add(ln);const cn=new T.Mesh(coneG,fcm);cn.position.set(x,y,0.0075);scene.add(cn);FL.push({ln,cn,i})}
+// Pendel
+const pend=new T.Group();pend.position.set(0,PIV,0);scene.add(pend);
+const rodM=M({color:0x8a96a2,metalness:0.7,roughness:0.3});
+const rod=add(new T.CylinderGeometry(0.003,0.003,1,12),rodM,0,0,0,pend);
+add(new T.CylinderGeometry(0.009,0.009,0.012,24),dark,0,0,0,pend).rotation.x=Math.PI/2;
+const clamp=add(new T.BoxGeometry(0.026,0.012,0.012),dark,0,0,0,pend);
+const MATS={alu:M({color:0xc9cfd5,metalness:0.75,roughness:0.32}),cu:M({color:0xc8733a,metalness:0.8,roughness:0.3}),
+ pvc:new T.MeshPhysicalMaterial({color:0x9fd0f5,metalness:0,roughness:0.15,transparent:true,opacity:0.5})};
+function shapeOf(k){
+ const it=INS[k],w=PW,h=PH,s=new T.Shape();
+ if(it.shape==='ring'){s.absarc(0,0,RO,0,Math.PI*2,false);const hp=new T.Path();hp.absarc(0,0,RI,0,Math.PI*2,true);s.holes.push(hp);return s}
+ if(it.shape==='comb'){
+  s.moveTo(-w/2,h/2);s.lineTo(w/2,h/2);s.lineTo(w/2,-h/2);
+  const n=6,sw=0.004;for(let i=n;i>=1;i--){const xc=-w/2+i*w/(n+1);s.lineTo(xc+sw/2,-h/2);s.lineTo(xc+sw/2,h/2-h*0.25);s.lineTo(xc-sw/2,h/2-h*0.25);s.lineTo(xc-sw/2,-h/2)}
+  s.lineTo(-w/2,-h/2);s.closePath();return s}
+ const r=0.006;s.moveTo(-w/2+r,-h/2);s.lineTo(w/2-r,-h/2);s.quadraticCurveTo(w/2,-h/2,w/2,-h/2+r);s.lineTo(w/2,h/2-r);s.quadraticCurveTo(w/2,h/2,w/2-r,h/2);
+ s.lineTo(-w/2+r,h/2);s.quadraticCurveTo(-w/2,h/2,-w/2,h/2-r);s.lineTo(-w/2,-h/2+r);s.quadraticCurveTo(-w/2,-h/2,-w/2+r,-h/2);
+ if(it.shape==='holes'){const rr=w*0.075;for(let i=0;i<4;i++)for(let j=0;j<3;j++){const hp=new T.Path();hp.absarc(-w/2+w*(i+0.5)/4,-h/2+h*(j+0.5)/3,rr,0,Math.PI*2,true);s.holes.push(hp)}}
+ return s;
+}
+let plate=null;
+function buildPlate(){
+ if(plate){pend.remove(plate);plate.geometry.dispose()}
+ const g=new T.ExtrudeGeometry(shapeOf(S.ins),{depth:0.003,bevelEnabled:false,curveSegments:40});g.translate(0,0,-0.0015);
+ plate=add(g,MATS[INS[S.ins].mat],0,-L,0,pend);
+ const top=INS[S.ins].shape==='ring'?RO:PH/2,len=L-top;
+ rod.scale.y=len;rod.position.y=-len/2;clamp.position.y=-L+top+0.004;
+}
+// Wirbelstrom-Teilchen
+const NP=2*2*26+2*48,pos=new Float32Array(NP*3),pg=new T.BufferGeometry();pg.setAttribute('position',new T.BufferAttribute(pos,3));
+const pm=new T.PointsMaterial({size:0.0045,transparent:true,depthWrite:false});const pts=new T.Points(pg,pm);pts.frustumCulled=false;scene.add(pts);
+const arrow=new T.ArrowHelper(new T.Vector3(1,0,0),new T.Vector3(),0.05,0x222222,0.014,0.01);scene.add(arrow);
+// Theme
+window.onTheme=()=>{scene.background=new T.Color(C.panel);flm.color.set(C.field);fcm.color.set(C.field);pm.color.set(C.eddy);arrow.setColor(new T.Color(C.ink));drawChart()};
+window.onUi=()=>{if(!plate||plate.userData.k!==S.ins){buildPlate();plate.userData.k=S.ins}};
+// Kamera
+const ctl=new T.OrbitControls(cam,R.domElement);
+// eigener Pointer-Handler vor OrbitControls registriert? -> deshalb capture
+const ray=new T.Raycaster(),ndc=new T.Vector2(),plane=new T.Plane(new T.Vector3(0,0,1),0),hit=new T.Vector3();
+function setRay(e){const r=R.domElement.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,cam)}
+R.domElement.addEventListener('pointerdown',e=>{
+ setRay(e);if(ray.intersectObjects([plate,rod],false).length){S.drag=true;S.run=null;ctl.enabled=false;R.domElement.setPointerCapture(e.pointerId);R.domElement.style.cursor='grabbing';e.stopImmediatePropagation();move(e)}
+},{capture:true});
+function move(e){
+ if(!S.drag){setRay(e);R.domElement.style.cursor=ray.intersectObjects([plate,rod],false).length?'grab':'default';return}
+ setRay(e);if(ray.ray.intersectPlane(plane,hit))S.th=Math.max(-1.4,Math.min(1.4,Math.atan2(hit.x,PIV-hit.y)));S.om=0;
+}
+R.domElement.addEventListener('pointermove',move);
+const up=()=>{if(!S.drag)return;S.drag=false;ctl.enabled=true;R.domElement.style.cursor='grab';release()};
+R.domElement.addEventListener('pointerup',up);R.domElement.addEventListener('pointercancel',up);
+ctl.target.copy(TGT);ctl.enableDamping=true;ctl.minDistance=0.35;ctl.maxDistance=2.4;ctl.maxPolarAngle=Math.PI*0.52;ctl.enablePan=false;ctl.update();
+let fly=null;const rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+$('views').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const v=+b.dataset.v;
+ for(const x of $('views').children)x.setAttribute('aria-pressed',String(x===b));
+ const to=new T.Vector3(...VIEWS[v]);if(rm){cam.position.copy(to)}else fly={from:cam.position.clone(),to,t:0}});
+const roS=new ResizeObserver(()=>{const r=stage.getBoundingClientRect();R.setSize(r.width,r.height,false);cam.aspect=r.width/r.height;
+ cam.fov=r.width<520?44:32;cam.updateProjectionMatrix()});roS.observe(stage);
+
+function update3D(dt){
+ pend.rotation.z=S.th;
+ const B=field(),ab=Math.abs(B),it=INS[S.ins];
+ coilM.emissiveIntensity=S.on?0.06+0.3*S.I/4:0;
+ poles.forEach((p,i)=>{const north=(B>0)===(i===0);if(ab<=0.02)setPole(p,'','#0c0d0f');else setPole(p,north?'N':'S',north?'#d7263d':'#1f9a55')});
+ const nl=ab>0.02?Math.round(3+5*ab/1.25):0;flm.opacity=fcm.opacity=0.35+0.6*ab/1.25;
+ for(const f of FL){const v=f.i<nl+(8-nl)/2&&f.i>=(8-nl)/2;f.ln.visible=f.cn.visible=v;f.cn.rotation.x=B>0?-Math.PI/2:Math.PI/2}
+ // Wirbelströme
+ const c=Math.cos(S.th),s=Math.sin(S.th);let k=0,inten=0;
+ const put=(x,y,z)=>{pos[k*3]=x;pos[k*3+1]=y;pos[k*3+2]=z;k++};
+ const inPlate=(x,y)=>{const dx=x,dy=y-PIV,lx=dx*c+dy*s,ly=-dx*s+dy*c+L;return Math.abs(lx)<PW/2-0.003&&Math.abs(ly)<PH/2-0.003};
+ if(!S.drag&&ab>0.01&&it.k>0){
+  if(it.shape==='ring'){
+   const rate=B*dHole(S.th)*S.om;inten=Math.min(1,Math.abs(rate)*0.25);
+   if(inten>0.02){S.phR+=dt*Math.sign(-rate)*(1+3*inten);const rm2=(RO+RI)/2;
+    for(const z of[0.0026,-0.0026])for(let j=0;j<48;j++){const a=j/48*Math.PI*2+S.phR,lx=rm2*Math.cos(a),ly=-L+rm2*Math.sin(a);put(lx*c-ly*s,PIV+lx*s+ly*c,z)}}
+  }else{
+   inten=Math.min(1,Math.abs(S.om*B)*it.k*1.6);
+   if(inten>0.03){const small=it.shape==='comb',rx=P*(small?0.12:0.3),ry=PHH*(small?0.3:0.42);S.phE+=dt*(1+4*inten);
+    for(const side of[-1,1]){const xe=side*P/2,dir=Math.sign(S.om*B)*side;
+     for(const z of[0.0026,-0.0026])for(let j=0;j<26;j++){const a=j/26*Math.PI*2+S.phE*dir,x=xe+rx*Math.cos(a),y=YC+ry*Math.sin(a);if(inPlate(x,y))put(x,y,z)}}}
+  }
+ }
+ while(k<NP)put(0,-10,0);pg.attributes.position.needsUpdate=true;pm.opacity=Math.max(0.15,inten);pts.visible=inten>0.02;
+ // Bremskraft
+ const fl=Math.min(0.12,gEddy(S.th)*Math.abs(S.om)*0.0025);
+ if(fl>0.006&&!S.drag){arrow.visible=true;const top=it.shape==='ring'?RO:PH/2;
+  arrow.position.set(L*s-c*0+0,PIV-L*c+top+0.025,0);arrow.setDirection(new T.Vector3(-Math.sign(S.om),0,0));arrow.setLength(fl+0.016,0.014,0.01)}else arrow.visible=false;
+ if(fly){fly.t=Math.min(1,fly.t+dt/0.7);const e=fly.t<.5?2*fly.t*fly.t:1-(-2*fly.t+2)**2/2;cam.position.lerpVectors(fly.from,fly.to,e);if(fly.t>=1)fly=null}
+ ctl.update();R.render(scene,cam);
+}
+window.update3D=update3D;
+}
+
+let last=performance.now(),lastRead=0;
+function frame(now){
+ const real=Math.min(0.05,(now-last)/1000),dt=real*S.speed;last=now;
+ const n=Math.ceil(dt/0.001);for(let i=0;i<n;i++)step(dt/n);
+ S.hist.push([S.t,S.th*180/Math.PI]);while(S.hist.length&&S.hist[0][0]<S.t-21)S.hist.shift();
+ if(window.update3D)update3D(dt);
+ drawChart();
+ if(now-lastRead>100){lastRead=now;readout()}
+ requestAnimationFrame(frame);
+}
+colors();ui();sizeChart();
+S.th=0.35;release();
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

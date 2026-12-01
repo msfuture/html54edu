@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Das Ampelproblem – Pfadregeln entdecken</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f3f5f9; --card:#ffffff; --ink:#1f2937; --muted:#6b7280; --line:#e5e7eb;
+    --green:#16a34a; --red:#dc2626; --amber:#f59e0b; --blue:#2563eb; --blue-soft:#dbeafe;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Nunito,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+  header{padding:18px 24px 6px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px}
+  h1{margin:0;font-size:1.7rem;font-weight:800;letter-spacing:-.01em}
+  header p{margin:0;color:var(--muted)}
+  main{display:grid;grid-template-columns:minmax(280px,360px) 1fr;gap:16px;padding:12px 24px 28px;max-width:1500px;margin:0 auto}
+  .card{background:var(--card);border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.06),0 6px 20px rgba(0,0,0,.04);padding:16px 18px}
+  .sim{grid-column:1/-1;padding:0;overflow:hidden}
+  canvas#road{display:block;width:100%;height:310px}
+  .bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:12px 18px;border-top:1px solid var(--line)}
+  button{font:inherit;font-weight:700;border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 14px;border-radius:10px;cursor:pointer;transition:background .15s,border-color .15s}
+  button:hover{background:#f9fafb;border-color:#cbd5e1}
+  button.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+  button.primary:hover{background:#1d4ed8}
+  button.tree{background:#111827;border-color:#111827;color:#fff}
+  button.tree:hover{background:#374151}
+  label.inline{display:flex;align-items:center;gap:8px;color:var(--muted);font-weight:600}
+  input[type=range]{accent-color:var(--blue)}
+  .spacer{flex:1}
+  h2{font-size:1.05rem;margin:0 0 12px;font-weight:800}
+  .nrow{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+  .nrow input{flex:1}
+  .nbig{font-size:1.6rem;font-weight:800;min-width:1.4em;text-align:center}
+  .lights{display:flex;flex-direction:column;gap:8px}
+  .lrow{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:#f8fafc}
+  .lrow .name{font-weight:800;display:flex;align-items:center;gap:8px;white-space:nowrap}
+  .mini{display:inline-flex;flex-direction:column;gap:2px;background:#1f2937;padding:3px;border-radius:4px}
+  .mini i{width:7px;height:7px;border-radius:50%;display:block}
+  .lrow .val{font-variant-numeric:tabular-nums;text-align:right;font-weight:700;min-width:96px;font-size:.9rem}
+  .lrow .val small{display:block;color:var(--muted);font-weight:600}
+  .same{display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line);color:var(--muted);font-weight:600;flex-wrap:wrap}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+  .kpi{background:#f8fafc;border-radius:10px;padding:10px 12px}
+  .kpi .lab{color:var(--muted);font-size:.82rem;font-weight:700}
+  .kpi .num{font-size:1.45rem;font-weight:800;font-variant-numeric:tabular-nums}
+  .kpi .sub{font-size:.85rem;color:var(--muted)}
+  .formula{background:var(--blue-soft);color:#1e3a8a;border-radius:10px;padding:10px 12px;font-weight:700;margin-bottom:14px;overflow-x:auto;white-space:nowrap}
+  .formula span.rule{display:block;font-size:.78rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;opacity:.75;margin-bottom:2px}
+  .hist{display:flex;align-items:flex-end;gap:10px;height:200px;padding:8px 4px 0;border-bottom:2px solid #cbd5e1}
+  .hgroup{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:3px;height:100%;position:relative}
+  .hb{width:42%;max-width:34px;border-radius:5px 5px 0 0;transition:height .25s;position:relative}
+  .hb.sim{background:var(--blue)}
+  .hb.th{background:repeating-linear-gradient(135deg,#f59e0b 0 4px,#fcd34d 4px 8px)}
+  .hb .tip{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:.68rem;font-weight:700;color:var(--muted);white-space:nowrap;padding-bottom:2px}
+  .hlabels{display:flex;gap:10px;padding:4px 4px 0}
+  .hlabels div{flex:1;text-align:center;font-weight:800;font-size:.85rem}
+  .legend{display:flex;gap:16px;margin-top:10px;color:var(--muted);font-weight:600;font-size:.88rem;flex-wrap:wrap}
+  .legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+  .hint{color:var(--muted);font-size:.85rem;margin-top:10px}
+
+  /* Baumdiagramm */
+  #treeModal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;z-index:50;padding:16px}
+  #treeModal.open{display:flex}
+  .tbox{background:#fff;border-radius:16px;flex:1;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+  .thead{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}
+  .thead h2{margin:0}
+  .kbtns{display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:var(--muted);font-weight:700}
+  .kbtns button{padding:5px 11px}
+  .kbtns button.on,.kbtns button.on:hover{background:var(--blue);color:#fff;border-color:var(--blue);transition:none}
+  #treeSvg{flex:1;width:100%;min-height:0;touch-action:none;cursor:grab;background:
+     radial-gradient(circle,#e5e7eb 1px,transparent 1px) 0 0/22px 22px}
+  #treeSvg.drag{cursor:grabbing}
+  .tinfo{padding:10px 16px;border-top:1px solid var(--line);min-height:52px;font-weight:700;overflow-x:auto}
+  .tinfo .rule{font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;color:var(--blue);font-weight:800;display:block}
+  .tinfo .muted{color:var(--muted);font-weight:600}
+  svg text{font-family:Nunito,system-ui,sans-serif}
+  .edge{stroke-width:2.2;fill:none}
+  .edge.g{stroke:#4ade80}.edge.r{stroke:#f87171}
+  .elab{font-size:12px;font-weight:800;fill:#374151;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+  .node circle{stroke:#fff;stroke-width:2}
+  .node.g circle{fill:var(--green)}.node.r circle{fill:var(--red)}
+  .node text{fill:#fff;font-size:11px;font-weight:800;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+  .leaf text{font-size:12.5px;font-weight:700;fill:#1f2937;dominant-baseline:central}
+  .leaf .k{fill:#6b7280}
+  .leaf rect{fill:transparent;cursor:pointer}
+  .leaf:hover rect{fill:#eff6ff}
+  .colh{font-size:14px;font-weight:800;fill:#111827;text-anchor:middle}
+  .colh.p{font-size:11.5px;fill:#6b7280;font-weight:700}
+  #tree.dim .edge:not(.hl),#tree.dim .node:not(.hl),#tree.dim .leaf:not(.hl),#tree.dim .elab:not(.hl){opacity:.15}
+  .edge.hl{stroke:var(--blue);stroke-width:4.5}
+  .elab.hl{fill:var(--blue)}
+  .leaf.hl rect{fill:#dbeafe}
+  .node.hl circle{stroke:var(--blue);stroke-width:3}
+
+  @media (max-width:860px){
+    main{grid-template-columns:1fr;padding:10px}
+    header{padding:14px 12px 4px}
+    canvas#road{height:260px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>🚦 Das Ampelproblem</h1>
+  <p>Eine lange Straße, mehrere Ampeln – wie oft muss ein Auto anhalten?</p>
+</header>
+
+<main>
+  <section class="card sim">
+    <canvas id="road"></canvas>
+    <div class="bar">
+      <button id="btnRun" class="primary">⏸ Pause</button>
+      <label class="inline">Tempo <input id="speed" type="range" min="0.25" max="4" step="0.25" value="1"><span id="speedOut">1×</span></label>
+      <label class="inline">Verkehr <input id="density" type="range" min="0" max="1" step="0.05" value="0.45"></label>
+      <button id="btnTurbo" title="Simuliert 1000 Autos ohne Animation">⚡ +1000 Autos sofort</button>
+      <button id="btnReset">↺ Statistik zurücksetzen</button>
+      <span class="spacer"></span>
+      <button id="btnTree" class="tree">🌳 Baumdiagramm einblenden</button>
+    </div>
+  </section>
+
+  <aside class="card">
+    <h2>Einstellungen</h2>
+    <div class="nrow">
+      <span style="font-weight:700;color:var(--muted)">Ampeln</span>
+      <input id="nSlider" type="range" min="1" max="8" step="1" value="3">
+      <span class="nbig" id="nOut">3</span>
+    </div>
+    <div class="lights" id="lights"></div>
+    <div class="same">
+      Alle auf P(grün) =
+      <input id="sameVal" type="range" min="0" max="1" step="0.05" value="0.5" style="flex:1;min-width:90px">
+      <span id="sameOut" style="font-weight:800;color:var(--ink);min-width:2.6em">0,5</span>
+      <button id="btnSame">setzen</button>
+    </div>
+  </aside>
+
+  <section class="card">
+    <h2>Auswertung</h2>
+    <div class="kpis">
+      <div class="kpi"><div class="lab">Autos durchgefahren</div><div class="num" id="kTotal">0</div></div>
+      <div class="kpi"><div class="lab">ohne Halt (simuliert)</div><div class="num" id="kZero">–</div><div class="sub" id="kZeroAbs">&nbsp;</div></div>
+      <div class="kpi"><div class="lab">ohne Halt (Theorie)</div><div class="num" id="kZeroTh">–</div></div>
+      <div class="kpi"><div class="lab">Ø Anzahl Halte</div><div class="num" id="kMean">–</div><div class="sub" id="kMeanTh">&nbsp;</div></div>
+    </div>
+    <div class="formula" id="formula"></div>
+    <div class="hist" id="hist"></div>
+    <div class="hlabels" id="hlabels"></div>
+    <div class="legend">
+      <span><i style="background:var(--blue)"></i>relative Häufigkeit (Simulation)</span>
+      <span><i style="background:repeating-linear-gradient(135deg,#f59e0b 0 4px,#fcd34d 4px 8px)"></i>Wahrscheinlichkeit (Baumdiagramm)</span>
+      <span>x-Achse: Anzahl k der Halte</span>
+    </div>
+    <div class="hint">Die Zahl auf jedem Auto zählt, wie oft es schon anhalten musste. Je mehr Autos durchfahren, desto näher rücken die blauen Balken an die gelben.</div>
+  </section>
+</main>
+
+<div id="treeModal" role="dialog" aria-label="Baumdiagramm">
+  <div class="tbox">
+    <div class="thead">
+      <h2>Baumdiagramm</h2>
+      <div class="kbtns" id="kbtns"></div>
+      <span class="spacer" style="flex:1"></span>
+      <button id="zOut" title="Verkleinern">−</button>
+      <button id="zIn" title="Vergrößern">+</button>
+      <button id="zFit">Einpassen</button>
+      <button id="tClose" class="tree">✕ Schließen</button>
+    </div>
+    <svg id="treeSvg" xmlns="http://www.w3.org/2000/svg"><g id="tree"></g></svg>
+    <div class="tinfo" id="tinfo"><span class="muted">Mausrad / zwei Finger: zoomen · ziehen: verschieben · auf ein Pfadende klicken: Pfadwahrscheinlichkeit berechnen</span></div>
+  </div>
+</div>
+
+<script>
+(()=>{
+const MAXN = 8;
+const S = {
+  n: 3,
+  p: [0.7, 0.5, 0.6, 0.8, 0.4, 0.65, 0.55, 0.75],
+  running: true, speed: 1, density: 0.45, epoch: 0
+};
+let hist = new Array(MAXN+1).fill(0), total = 0, sumStops = 0;
+
+/* ---------- Formatierung ---------- */
+const de = (x, d=2) => {
+  let s = (+x).toFixed(d);
+  if (s.includes('.')) s = s.replace(/0+$/,'').replace(/\.$/,'');
+  return s.replace('.', ',');
+};
+const fmtP = x => {
+  if (x === 0) return '0';
+  if (x >= 0.0001) return de(x, 4);
+  return x.toPrecision(3).replace('.', ',');
+};
+const pct = x => de(x*100, 1) + ' %';
+
+/* ---------- Theorie ---------- */
+function theory(){
+  let d = [1];
+  for (let i=0;i<S.n;i++){
+    const nd = new Array(d.length+1).fill(0), g = S.p[i];
+    d.forEach((v,k)=>{ nd[k] += v*g; nd[k+1] += v*(1-g); });
+    d = nd;
+  }
+  return d;
+}
+
+/* ---------- Einstellungen UI ---------- */
+const lightsEl = document.getElementById('lights');
+function buildLightRows(){
+  lightsEl.innerHTML = '';
+  for (let i=0;i<S.n;i++){
+    const row = document.createElement('div');
+    row.className = 'lrow';
+    row.innerHTML = `<span class="name"><span class="mini"><i style="background:#ef4444"></i><i style="background:#facc15"></i><i style="background:#22c55e"></i></span>Ampel ${i+1}</span>
+      <input type="range" min="0" max="1" step="0.05" value="${S.p[i]}" aria-label="Grün-Wahrscheinlichkeit Ampel ${i+1}">
+      <span class="val">P(grün) = ${de(S.p[i])}<small>P(rot) = ${de(1-S.p[i])}</small></span>`;
+    const inp = row.querySelector('input'), val = row.querySelector('.val');
+    inp.addEventListener('input', ()=>{
+      S.p[i] = +inp.value;
+      val.innerHTML = `P(grün) = ${de(S.p[i])}<small>P(rot) = ${de(1-S.p[i])}</small>`;
+      paramsChanged(false);
+    });
+    lightsEl.appendChild(row);
+  }
+}
+const nSlider = document.getElementById('nSlider'), nOut = document.getElementById('nOut');
+nSlider.addEventListener('input', ()=>{
+  S.n = +nSlider.value; nOut.textContent = S.n;
+  buildLightRows(); paramsChanged(true);
+});
+const sameVal = document.getElementById('sameVal'), sameOut = document.getElementById('sameOut');
+sameVal.addEventListener('input', ()=> sameOut.textContent = de(+sameVal.value));
+document.getElementById('btnSame').onclick = ()=>{
+  for (let i=0;i<MAXN;i++) S.p[i] = +sameVal.value;
+  buildLightRows(); paramsChanged(false);
+};
+function paramsChanged(clearRoad){
+  S.epoch++;
+  resetStats();
+  if (clearRoad){ cars = []; layout(); }
+  if (treeOpen) buildTree();
+}
+function resetStats(){
+  hist = new Array(MAXN+1).fill(0); total = 0; sumStops = 0; renderStats();
+}
+
+/* ---------- Statistik ---------- */
+function renderStats(){
+  const th = theory(), n = S.n;
+  document.getElementById('kTotal').textContent = total.toLocaleString('de-DE');
+  document.getElementById('kZero').textContent = total ? pct(hist[0]/total) : '–';
+  document.getElementById('kZeroAbs').textContent = total ? `${hist[0].toLocaleString('de-DE')} von ${total.toLocaleString('de-DE')} Autos` : ' ';
+  document.getElementById('kZeroTh').textContent = pct(th[0]);
+  const E = S.p.slice(0,n).reduce((a,g)=>a+(1-g),0);
+  document.getElementById('kMean').textContent = total ? de(sumStops/total, 2) : '–';
+  document.getElementById('kMeanTh').textContent = `Erwartungswert: ${de(E,2)}`;
+  const factors = S.p.slice(0,n).map(g=>de(g)).join(' · ');
+  document.getElementById('formula').innerHTML =
+    `<span class="rule">1. Pfadregel (Produktregel)</span>P(nie anhalten) = P(G${n>1?'G':''}${n>2?'…':''}) = ${factors}${n>1?' = '+fmtP(th[0]):''} ≈ ${pct(th[0])}`;
+
+  const h = document.getElementById('hist'), hl = document.getElementById('hlabels');
+  const rel = hist.slice(0,n+1).map(v=> total ? v/total : 0);
+  const mx = Math.max(0.05, ...th, ...rel);
+  h.innerHTML = ''; hl.innerHTML = '';
+  for (let k=0;k<=n;k++){
+    const g = document.createElement('div'); g.className = 'hgroup';
+    g.innerHTML = `<div class="hb sim" style="height:${rel[k]/mx*88}%">${total?`<span class="tip">${de(rel[k]*100,1)}%</span>`:''}</div>
+                   <div class="hb th" style="height:${th[k]/mx*88}%"><span class="tip">${de(th[k]*100,1)}%</span></div>`;
+    h.appendChild(g);
+    const l = document.createElement('div'); l.textContent = `k = ${k}`; hl.appendChild(l);
+  }
+}
+
+/* ---------- Simulation Straße ---------- */
+const cv = document.getElementById('road'), ctx = cv.getContext('2d');
+let W=0, H=0, sc=1, roadTop=0, laneY=0, lightX=[], stopX=[], lights=[];
+let cars = [], spawnT = 0, carId = 0;
+const COLORS = ['#e63946','#457b9d','#f4a261','#2a9d8f','#8e44ad','#e9c46a','#34495e','#e76f51','#118ab2','#6d597a','#ff7f50','#3d5a80'];
+
+function layout(){
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio||1;
+  W = r.width; H = r.height;
+  cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  sc = Math.max(0.55, Math.min(1, W/1100));
+  roadTop = H - 78*Math.max(sc,.8);
+  laneY = roadTop + 44*Math.max(sc,.8);
+  const x0 = 80*sc + 30, x1 = W - 40;
+  lightX = []; stopX = [];
+  for (let i=0;i<S.n;i++){
+    const x = x0 + (i+0.6)*(x1-x0)/S.n;
+    lightX.push(x); stopX.push(x - 12*sc);
+  }
+  lights = lightX.map((_,i)=> lights[i] || {mode:'green', t:0});
+  lights.length = S.n;
+}
+window.addEventListener('resize', ()=>{ layout(); if(treeOpen) fitTree(); });
+
+const P = () => ({ L:60*sc, GAP:14*sc, VMAX:150*sc, ACC:110*sc, DEC:230*sc, WAIT:1.5, DETECT:190*sc });
+
+function spawn(){
+  const c = { id:++carId, xf:-2, v:P().VMAX*0.85, next:0, released:false, halted:false, waitT:0,
+    stops:0, pop:0, epoch:S.epoch, color:COLORS[(Math.random()*COLORS.length)|0],
+    out: S.p.slice(0,S.n).map(g=> Math.random() < g) };
+  cars.push(c);
+}
+
+function step(dt){
+  const K = P();
+  // Spawnen
+  spawnT -= dt;
+  const last = cars.length ? cars.reduce((a,c)=> c.xf<a.xf?c:a) : null;
+  if (spawnT <= 0 && (!last || last.xf - K.L - K.GAP > 6)){
+    spawn();
+    const mean = 4.2 - 3.4*S.density;
+    spawnT = mean*(0.55+Math.random()*0.9);
+  }
+  cars.sort((a,b)=> b.xf - a.xf);
+  for (let i=0;i<cars.length;i++){
+    const c = cars[i], ahead = cars[i-1];
+    let limit = Infinity;
+    if (c.next < S.n && !c.out[c.next] && !c.released) limit = stopX[c.next] - c.xf;
+    if (ahead) limit = Math.min(limit, ahead.xf - K.L - K.GAP - c.xf);
+    limit = Math.max(0, limit);
+    const vAllowed = Math.sqrt(2*K.DEC*limit);
+    const target = Math.min(K.VMAX, vAllowed);
+    c.v = c.v < target ? Math.min(target, c.v + K.ACC*dt) : target;
+    c.xf += Math.min(c.v*dt, limit);
+    // An roter Ampel angekommen?
+    if (c.next < S.n && !c.out[c.next] && !c.released){
+      const d = stopX[c.next] - c.xf;
+      if (d < 1.5 && c.v < 4){
+        if (!c.halted){ c.halted = true; c.stops++; c.pop = 1; c.waitT = K.WAIT*(0.8+Math.random()*0.5); }
+        c.waitT -= dt;
+        if (c.waitT <= 0){ c.released = true; c.halted = false; }
+      }
+    }
+    if (c.next < S.n && c.xf > lightX[c.next] + 6){ c.next++; c.released = false; }
+    if (c.pop > 0) c.pop = Math.max(0, c.pop - dt*2.2);
+  }
+  // Ampelzustände
+  for (let k=0;k<S.n;k++){
+    const L = lights[k];
+    let g = null;
+    for (const c of cars) if (c.next===k && c.xf > stopX[k]-K.DETECT && (!g || c.xf > g.xf)) g = c;
+    const demandRed = g && !g.out[k] && !g.released;
+    L.t -= dt;
+    if (demandRed){
+      if (L.mode==='green'){ L.mode='yellow'; L.t=0.55; }
+      else if (L.mode==='yellow' && L.t<=0) L.mode='red';
+      if (g.halted && g.waitT < 0.5) L.mode='redyellow';
+    } else L.mode='green';
+  }
+  // Ausfahrt
+  cars = cars.filter(c=>{
+    if (c.xf - K.L > W + 20){
+      if (c.epoch === S.epoch){ hist[c.stops]++; total++; sumStops += c.stops; statsDirty = true; }
+      return false;
+    }
+    return true;
+  });
+}
+
+/* ---------- Zeichnen ---------- */
+function rr(x,y,w,h,r){ ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x,y,w,h,r) : ctx.rect(x,y,w,h); }
+function drawScene(){
+  // Himmel
+  const sky = ctx.createLinearGradient(0,0,0,roadTop);
+  sky.addColorStop(0,'#bfe3ff'); sky.addColorStop(1,'#eef8ff');
+  ctx.fillStyle = sky; ctx.fillRect(0,0,W,roadTop);
+  // Hügel
+  ctx.fillStyle = '#cfe8c6';
+  ctx.beginPath(); ctx.moveTo(0,roadTop-30);
+  for (let x=0;x<=W;x+=20) ctx.lineTo(x, roadTop-34 - 22*Math.sin(x/170) - 12*Math.sin(x/53+1));
+  ctx.lineTo(W,roadTop); ctx.lineTo(0,roadTop); ctx.fill();
+  ctx.fillStyle = '#a7d49b';
+  ctx.beginPath(); ctx.moveTo(0,roadTop-10);
+  for (let x=0;x<=W;x+=20) ctx.lineTo(x, roadTop-14 - 10*Math.sin(x/110+2));
+  ctx.lineTo(W,roadTop); ctx.lineTo(0,roadTop); ctx.fill();
+  // Gehweg + Straße
+  const s = Math.max(sc,.8);
+  ctx.fillStyle = '#d6d3d1'; ctx.fillRect(0, roadTop-6*s, W, 8*s);
+  ctx.fillStyle = '#44403c'; ctx.fillRect(0, roadTop+2*s, W, H-roadTop);
+  ctx.fillStyle = '#57534e'; ctx.fillRect(0, roadTop+2*s, W, 3);
+  // Mittellinie
+  ctx.fillStyle = 'rgba(255,255,255,.75)';
+  for (let x=0;x<W;x+=46) ctx.fillRect(x, H-16*s, 24, 3);
+  // Haltelinien
+  ctx.fillStyle = '#fff';
+  for (let k=0;k<S.n;k++) ctx.fillRect(stopX[k]+1, roadTop+6*s, 4*sc+1, laneY-roadTop-2*s);
+}
+function drawLight(k){
+  const x = lightX[k], L = lights[k], s = Math.max(sc,.7);
+  const top = roadTop - 128*s, hw = 20*s, hh = 54*s;
+  // Mast
+  ctx.fillStyle = '#4b5563'; ctx.fillRect(x-2.5*s, top+hh, 5*s, roadTop - top - hh);
+  // Gehäuse
+  ctx.fillStyle = '#1f2937'; rr(x-hw/2, top, hw, hh, 5*s); ctx.fill();
+  const on = { red: L.mode==='red'||L.mode==='redyellow', yellow: L.mode==='yellow'||L.mode==='redyellow', green: L.mode==='green' };
+  const lamps = [['red','#ef4444'],['yellow','#facc15'],['green','#22c55e']];
+  lamps.forEach(([key,col],i)=>{
+    const cy = top + 9*s + i*18*s;
+    ctx.beginPath(); ctx.arc(x, cy, 6.3*s, 0, Math.PI*2);
+    if (on[key]){ ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 14; }
+    else { ctx.fillStyle = '#374151'; ctx.shadowBlur = 0; }
+    ctx.fill(); ctx.shadowBlur = 0;
+  });
+  // Beschriftung
+  ctx.textAlign = 'center'; ctx.fillStyle = '#111827';
+  ctx.font = `800 ${Math.round(13*s)}px Nunito, sans-serif`;
+  ctx.fillText(`Ampel ${k+1}`, x, top - 20*s);
+  ctx.font = `700 ${Math.round(11.5*s)}px Nunito, sans-serif`;
+  ctx.fillStyle = '#15803d';
+  ctx.fillText(`P(grün) = ${de(S.p[k])}`, x, top - 6*s);
+}
+function drawCar(c){
+  const L = 60*sc, f = c.xf, gy = laneY, wr = 7.5*sc;
+  const y0 = gy - wr*0.9, y1 = y0 - 17*sc, y2 = y1 - 14*sc;
+  // Schatten
+  ctx.fillStyle = 'rgba(0,0,0,.25)';
+  ctx.beginPath(); ctx.ellipse(f-L/2, gy+1, L*0.52, 3.5*sc, 0, 0, Math.PI*2); ctx.fill();
+  // Kabine
+  ctx.fillStyle = c.color;
+  ctx.beginPath();
+  ctx.moveTo(f-L*0.80, y1+1); ctx.lineTo(f-L*0.68, y2); ctx.lineTo(f-L*0.36, y2); ctx.lineTo(f-L*0.20, y1+1); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#cfe9ff';
+  ctx.beginPath(); ctx.moveTo(f-L*0.76, y1); ctx.lineTo(f-L*0.665, y2+3*sc); ctx.lineTo(f-L*0.52, y2+3*sc); ctx.lineTo(f-L*0.52, y1); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(f-L*0.49, y1); ctx.lineTo(f-L*0.49, y2+3*sc); ctx.lineTo(f-L*0.375, y2+3*sc); ctx.lineTo(f-L*0.255, y1); ctx.closePath(); ctx.fill();
+  // Karosserie
+  ctx.fillStyle = c.color; rr(f-L, y1, L, y0-y1, 6*sc); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(f-L+4*sc, y1+3*sc, L-8*sc, 2*sc);
+  // Lichter
+  ctx.fillStyle = '#fde68a'; rr(f-4*sc, y1+4*sc, 4*sc, 5*sc, 2); ctx.fill();
+  ctx.fillStyle = c.halted || c.v < 20*sc ? '#ff2d2d' : '#9f1239';
+  if (c.halted){ ctx.shadowColor='#ff2d2d'; ctx.shadowBlur=10; }
+  rr(f-L, y1+4*sc, 3.5*sc, 5*sc, 2); ctx.fill(); ctx.shadowBlur=0;
+  // Räder
+  for (const wx of [f-L*0.22, f-L*0.78]){
+    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(wx, gy-wr, wr, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#9ca3af'; ctx.beginPath(); ctx.arc(wx, gy-wr, wr*0.45, 0, Math.PI*2); ctx.fill();
+  }
+  // Zähler-Plakette auf dem Dach
+  const bx = f-L*0.52, by = y2 - 13*sc, r = 11.5*sc*(1 + 0.55*Math.sin(c.pop*Math.PI));
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = c.stops===0 ? '#16a34a' : '#dc2626'; ctx.lineWidth = 2.5*sc;
+  ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = c.stops===0 ? '#15803d' : '#b91c1c';
+  ctx.font = `800 ${Math.round(14*sc*(r/(11.5*sc)))}px Nunito, sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(c.stops, bx, by+0.5); ctx.textBaseline = 'alphabetic';
+}
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  drawScene();
+  for (let k=0;k<S.n;k++) drawLight(k);
+  for (const c of [...cars].sort((a,b)=>a.xf-b.xf)) drawCar(c);
+  if (!S.running){
+    ctx.fillStyle='rgba(17,24,39,.7)'; rr(12,12,92,28,8); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.font='800 14px Nunito, sans-serif'; ctx.textAlign='center'; ctx.fillText('⏸ Pause',58,31);
+  }
+}
+
+let lastT = performance.now(), statsDirty = false, statsT = 0;
+function loop(t){
+  let dt = Math.min(0.05, (t-lastT)/1000); lastT = t;
+  if (S.running){
+    const sub = Math.ceil(S.speed);
+    for (let i=0;i<sub;i++) step(dt*S.speed/sub);
+  }
+  draw();
+  statsT += dt;
+  if (statsDirty && statsT > 0.15){ renderStats(); statsDirty=false; statsT=0; }
+  requestAnimationFrame(loop);
+}
+
+/* ---------- Bedienung ---------- */
+const btnRun = document.getElementById('btnRun');
+btnRun.onclick = ()=>{ S.running = !S.running; btnRun.textContent = S.running ? '⏸ Pause' : '▶ Start'; };
+const speed = document.getElementById('speed');
+speed.oninput = ()=>{ S.speed = +speed.value; document.getElementById('speedOut').textContent = de(S.speed)+'×'; };
+document.getElementById('density').oninput = e => S.density = +e.target.value;
+document.getElementById('btnReset').onclick = ()=>{ S.epoch++; resetStats(); };
+document.getElementById('btnTurbo').onclick = ()=>{
+  for (let i=0;i<1000;i++){
+    let k=0; for (let j=0;j<S.n;j++) if (Math.random() >= S.p[j]) k++;
+    hist[k]++; total++; sumStops += k;
+  }
+  renderStats();
+};
+
+/* ---------- Baumdiagramm ---------- */
+const modal = document.getElementById('treeModal'), svg = document.getElementById('treeSvg'),
+      treeG = document.getElementById('tree'), tinfo = document.getElementById('tinfo');
+let treeOpen = false, bb = {x:0,y:0,w:1,h:1}, vb = {x:0,y:0,w:1,h:1}, activeK = null;
+const DEFAULT_INFO = tinfo.innerHTML;
+
+document.getElementById('btnTree').onclick = ()=>{ treeOpen = true; modal.classList.add('open'); buildTree(); };
+document.getElementById('tClose').onclick = ()=>{ treeOpen = false; modal.classList.remove('open'); };
+modal.addEventListener('click', e=>{ if (e.target===modal) document.getElementById('tClose').click(); });
+document.addEventListener('keydown', e=>{ if (e.key==='Escape' && treeOpen) document.getElementById('tClose').click(); });
+
+function pathBits(j){ const b=[]; for (let d=1; d<=S.n; d++) b.push((j >> (S.n-d)) & 1); return b; }
+function leafProb(j){ return pathBits(j).reduce((a,b,i)=> a*(b ? 1-S.p[i] : S.p[i]), 1); }
+
+function buildTree(){
+  const n = S.n, dy = 30, dx = 150, R = 12, leaves = 1<<n;
+  const yOf = (d,j)=>{ const span = 1<<(n-d); return (j*span + (j+1)*span - 1)/2 * dy; };
+  let s = '';
+  // Spaltenköpfe
+  for (let d=1; d<=n; d++){
+    s += `<text class="colh" x="${d*dx}" y="-44">Ampel ${d}</text>`;
+    s += `<text class="colh p" x="${d*dx}" y="-28">P(G) = ${de(S.p[d-1])}</text>`;
+  }
+  s += `<text class="colh" x="${n*dx+44}" y="-44" text-anchor="start" style="text-anchor:start">Pfad · Halte · Pfadwahrscheinlichkeit</text>`;
+  // Kanten
+  let edges = '', labels = '', nodes = '';
+  for (let d=1; d<=n; d++){
+    for (let j=0; j<(1<<d); j++){
+      const red = j & 1, px = (d-1)*dx, py = yOf(d-1, j>>1), cx = d*dx, cy = yOf(d, j);
+      const pr = red ? 1 - S.p[d-1] : S.p[d-1];
+      const ang = Math.atan2(cy-py, cx-px);
+      const x1 = px + R*Math.cos(ang), y1 = py + R*Math.sin(ang), x2 = cx - R*Math.cos(ang), y2 = cy - R*Math.sin(ang);
+      edges += `<line class="edge ${red?'r':'g'}" id="e${d}_${j}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+      const t = 0.5, lx = px+(cx-px)*t, ly = py+(cy-py)*t + (red? 14 : -6);
+      labels += `<text class="elab" id="t${d}_${j}" x="${lx}" y="${ly}" text-anchor="middle">${de(pr)}</text>`;
+      nodes += `<g class="node ${red?'r':'g'}" id="n${d}_${j}"><circle cx="${cx}" cy="${cy}" r="${R}"/><text x="${cx}" y="${cy}">${red?'R':'G'}</text></g>`;
+    }
+  }
+  // Wurzel
+  nodes += `<g class="node" id="root"><circle cx="0" cy="${yOf(0,0)}" r="${R+3}" style="fill:#111827"/><text x="0" y="${yOf(0,0)}" style="font-size:9px">Start</text></g>`;
+  // Blätter
+  let lv = '';
+  for (let j=0; j<leaves; j++){
+    const b = pathBits(j), k = b.reduce((a,v)=>a+v,0), y = yOf(n, j), x = n*dx + 44;
+    const path = b.map(v=> v ? 'R' : 'G').join('');
+    lv += `<g class="leaf" id="l${j}" data-leaf="${j}"><rect x="${x-8}" y="${y-dy/2+2}" width="330" height="${dy-4}" rx="6"/>
+      <text x="${x}" y="${y}"><tspan style="letter-spacing:.06em">${path}</tspan><tspan class="k" dx="10">${k} Halt${k===1?'':'e'}</tspan><tspan dx="10">P = ${fmtP(leafProb(j))}</tspan></text></g>`;
+  }
+  const yEnd = (leaves-1)*dy;
+  s += edges + labels + nodes + lv;
+  s += `<text x="${n*dx+44}" y="${yEnd+40}" style="font-size:13px;font-weight:800;fill:#6b7280">Summe aller ${leaves} Pfadwahrscheinlichkeiten = 1</text>`;
+  treeG.innerHTML = s;
+  treeG.classList.remove('dim');
+  bb = { x:-50, y:-70, w: n*dx + 44 + 360, h: yEnd + 130 };
+  activeK = null; tinfo.innerHTML = DEFAULT_INFO;
+  // k-Knöpfe
+  const kb = document.getElementById('kbtns');
+  kb.innerHTML = '<span>Alle Pfade mit</span>';
+  for (let k=0;k<=n;k++){
+    const btn = document.createElement('button'); btn.textContent = k;
+    btn.onclick = ()=> markK(k, btn);
+    kb.appendChild(btn);
+  }
+  kb.insertAdjacentHTML('beforeend','<span>Halten markieren</span>');
+  const off = document.createElement('button'); off.textContent = 'aufheben'; off.onclick = clearMark; kb.appendChild(off);
+  requestAnimationFrame(fitTree);
+}
+function clearHl(){ treeG.querySelectorAll('.hl').forEach(e=>e.classList.remove('hl')); }
+function clearMark(){ clearHl(); treeG.classList.remove('dim'); tinfo.innerHTML = DEFAULT_INFO; setKBtn(null); }
+function setKBtn(k){ document.querySelectorAll('#kbtns button').forEach(b=> b.classList.toggle('on', +b.textContent===k && b.textContent!=='aufheben')); }
+function hlLeaf(j){
+  const n=S.n;
+  for (let d=1; d<=n; d++){
+    const pj = j >> (n-d);
+    ['e','t','n'].forEach(p=> document.getElementById(`${p}${d}_${pj}`).classList.add('hl'));
+  }
+  document.getElementById('l'+j).classList.add('hl');
+  document.getElementById('root').classList.add('hl');
+}
+function selectLeaf(j){
+  clearHl(); setKBtn(null); treeG.classList.add('dim'); hlLeaf(j);
+  const b = pathBits(j), fac = b.map((v,i)=> de(v ? 1-S.p[i] : S.p[i]));
+  const path = b.map(v=> v?'R':'G').join(' → ');
+  tinfo.innerHTML = `<span class="rule">1. Pfadregel: Wahrscheinlichkeiten entlang des Pfades multiplizieren</span>
+    Pfad ${path}: &nbsp;P = ${fac.join(' · ')} = ${fmtP(leafProb(j))} <span class="muted">(${b.reduce((a,v)=>a+v,0)}-mal anhalten)</span>`;
+}
+function markK(k, btn){
+  clearHl(); treeG.classList.add('dim'); setKBtn(k);
+  const list = [];
+  for (let j=0;j<(1<<S.n);j++) if (pathBits(j).reduce((a,v)=>a+v,0)===k){ hlLeaf(j); list.push(leafProb(j)); }
+  const sum = list.reduce((a,v)=>a+v,0);
+  const terms = list.length <= 6 ? list.map(fmtP).join(' + ') + ' = ' : `Summe von ${list.length} Pfadwahrscheinlichkeiten = `;
+  tinfo.innerHTML = `<span class="rule">${list.length>1?'2. Pfadregel: Wahrscheinlichkeiten der Pfade addieren':'1. Pfadregel'}</span>
+    P(genau ${k}-mal anhalten) = ${terms}${fmtP(sum)} ≈ ${pct(sum)} <span class="muted">(${list.length} Pfad${list.length===1?'':'e'})</span>`;
+}
+
+/* Zoom & Verschieben */
+function applyVB(){ svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`); }
+function fitTree(){
+  const r = svg.getBoundingClientRect(); if (!r.width) return;
+  const s = Math.min(r.width/bb.w, r.height/bb.h);
+  vb.w = r.width/s; vb.h = r.height/s; vb.x = bb.x - (vb.w-bb.w)/2; vb.y = bb.y - (vb.h-bb.h)/2; applyVB();
+}
+function zoomAt(cx, cy, f){
+  const r = svg.getBoundingClientRect();
+  const fitW = Math.max(bb.w, bb.h*r.width/r.height);
+  const nw = Math.min(fitW*1.6, Math.max(160, vb.w/f));
+  f = vb.w/nw;
+  const px = vb.x + (cx-r.left)/r.width*vb.w, py = vb.y + (cy-r.top)/r.height*vb.h;
+  vb.w /= f; vb.h /= f;
+  vb.x = px - (cx-r.left)/r.width*vb.w; vb.y = py - (cy-r.top)/r.height*vb.h; applyVB();
+}
+svg.addEventListener('wheel', e=>{ e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY*0.0018)); }, {passive:false});
+const centerZoom = f => { const r = svg.getBoundingClientRect(); zoomAt(r.left+r.width/2, r.top+r.height/2, f); };
+document.getElementById('zIn').onclick = ()=> centerZoom(1.5);
+document.getElementById('zOut').onclick = ()=> centerZoom(1/1.5);
+document.getElementById('zFit').onclick = fitTree;
+
+const ptrs = new Map(); let moved = 0, pinchD = 0, downTarget = null;
+svg.addEventListener('pointerdown', e=>{
+  svg.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if (ptrs.size===1){ moved = 0; downTarget = e.target; }
+  if (ptrs.size===2){ const [a,b] = [...ptrs.values()]; pinchD = Math.hypot(a.x-b.x, a.y-b.y); }
+  svg.classList.add('drag');
+});
+svg.addEventListener('pointermove', e=>{
+  if (!ptrs.has(e.pointerId)) return;
+  const prev = ptrs.get(e.pointerId), r = svg.getBoundingClientRect();
+  ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if (ptrs.size===1){
+    const dx = e.clientX-prev.x, dy = e.clientY-prev.y; moved += Math.abs(dx)+Math.abs(dy);
+    vb.x -= dx*vb.w/r.width; vb.y -= dy*vb.h/r.height; applyVB();
+  } else if (ptrs.size===2){
+    moved += 10;
+    const [a,b] = [...ptrs.values()], d = Math.hypot(a.x-b.x, a.y-b.y);
+    if (pinchD) zoomAt((a.x+b.x)/2, (a.y+b.y)/2, d/pinchD);
+    pinchD = d;
+  }
+});
+const endPtr = e=>{
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.delete(e.pointerId);
+  if (ptrs.size===0){
+    svg.classList.remove('drag');
+    if (moved < 6 && downTarget){
+      const leaf = downTarget.closest && downTarget.closest('[data-leaf]');
+      if (leaf) selectLeaf(+leaf.dataset.leaf);
+    }
+  }
+  if (ptrs.size<2) pinchD = 0;
+};
+svg.addEventListener('pointerup', endPtr); svg.addEventListener('pointercancel', endPtr);
+
+/* ---------- Start ---------- */
+buildLightRows();
+layout();
+renderStats();
+document.fonts && document.fonts.ready.then(()=>{});
+requestAnimationFrame(t=>{ lastT=t; loop(t); });
+})();
+</script>
+</body>
+</html>
