@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>π mit Sand – Sandkörner im Viertelkreis zählen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f3f5f9; --card:#fff; --ink:#1f2937; --muted:#6b7280; --line:#e5e7eb;
+    --in:#2563eb; --in-soft:#dbeafe; --out:#f59e0b; --out-soft:#fef3c7; --ok:#16a34a; --warn:#dc2626;
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  body{margin:0;font-family:Nunito,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+  header{padding:18px 24px 4px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;max-width:1400px;margin:0 auto}
+  h1{margin:0;font-size:1.7rem;font-weight:800;letter-spacing:-.01em}
+  header p{margin:0;color:var(--muted);font-weight:600}
+  main{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:12px 24px 28px;max-width:1400px;margin:0 auto}
+  @media (max-width:900px){main{grid-template-columns:1fr;padding:10px 12px 24px}}
+  .card{background:var(--card);border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.06),0 6px 20px rgba(0,0,0,.04);padding:16px 18px;min-width:0}
+  .wide{grid-column:1/-1}
+  h2{font-size:1.15rem;margin:0 0 10px;font-weight:800}
+  .steps{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+  button,.btn{font:inherit;font-weight:700;border:1px solid var(--line);background:#fff;color:var(--ink);padding:9px 15px;border-radius:10px;cursor:pointer;transition:background .15s,border-color .15s;display:inline-flex;align-items:center;gap:6px}
+  button:hover,.btn:hover{background:#f9fafb;border-color:#cbd5e1}
+  .btn.primary{background:var(--in);border-color:var(--in);color:#fff}
+  .btn.primary:hover{background:#1d4ed8}
+  .btn input{display:none}
+  .num-step{display:inline-grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;background:var(--ink);color:#fff;font-size:.8rem}
+  .btn.primary .num-step{background:#fff;color:var(--in)}
+  .spacer{flex:1}
+  #status{font-weight:700;padding:6px 12px;border-radius:999px;font-size:.92rem}
+  #status.ok{background:#dcfce7;color:#166534} #status.warn{background:#fee2e2;color:#991b1b} #status.info{background:#f1f5f9;color:var(--muted)}
+  .stage{position:relative;width:100%;background:#f8fafc;border-radius:10px;overflow:hidden}
+  #photo{display:block;width:100%;margin:0 auto;touch-action:none;cursor:default}
+  #result{display:block;width:100%;aspect-ratio:1;cursor:crosshair}
+  .placeholder{display:grid;place-items:center;aspect-ratio:1;color:var(--muted);font-weight:700;text-align:center;padding:20px}
+  .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:12px}
+  label.inline{display:flex;align-items:center;gap:8px;color:var(--muted);font-weight:700;cursor:pointer;user-select:none}
+  input[type=range]{accent-color:var(--in);width:150px}
+  .hint{color:var(--muted);font-size:.86rem;font-weight:600;margin-top:8px}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--muted);font-weight:600;font-size:.86rem;margin-top:8px}
+  .legend i{display:inline-block;width:13px;height:13px;border-radius:50%;vertical-align:-2px;margin-right:5px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:12px}
+  .kpi{background:#f8fafc;border-radius:10px;padding:8px 12px}
+  .kpi.in{background:var(--in-soft)} .kpi.out{background:var(--out-soft)}
+  .kpi .lab{color:var(--muted);font-size:.8rem;font-weight:700}
+  .kpi .num{font-size:1.5rem;font-weight:800;font-variant-numeric:tabular-nums}
+  .kpi.pi .num{color:var(--in)}
+  .formula{background:#111827;color:#fff;border-radius:10px;padding:10px 14px;font-weight:700;margin-top:10px;font-size:1.05rem;font-variant-numeric:tabular-nums}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line)}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--muted);font-size:.85rem}
+  tfoot td{font-weight:800;border-bottom:0;background:#f8fafc}
+  td button{padding:2px 8px;font-size:.85rem}
+  #printSheet{display:none}
+  @media print{
+    @page{size:A4;margin:0}
+    body{background:#fff}
+    body>*:not(#printSheet){display:none!important}
+    #printSheet{display:block}
+    #printSheet svg{width:210mm;height:297mm;display:block}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>π mit Sand</h1>
+  <p>Sand auf das Arbeitsblatt streuen, fotografieren, Körner zählen lassen</p>
+</header>
+
+<main>
+  <section class="card wide steps">
+    <button id="printBtn"><span class="num-step">1</span>Arbeitsblatt drucken</button>
+    <label class="btn primary"><span class="num-step">2</span>📷 Foto aufnehmen<input type="file" id="camInput" accept="image/*" capture="environment"></label>
+    <label class="btn">🖼 Bild laden<input type="file" id="fileInput" accept="image/*"></label>
+    <button id="demoBtn">Beispielfoto</button>
+    <span class="spacer"></span>
+    <span id="status" class="info">Noch kein Foto</span>
+  </section>
+
+  <section class="card">
+    <h2>Foto &amp; Marker</h2>
+    <div class="stage" id="photoStage">
+      <div class="placeholder" id="photoPh">Foto von oben aufnehmen –<br>alle vier schwarzen Marker müssen zu sehen sein.</div>
+      <canvas id="photo" hidden></canvas>
+    </div>
+    <div class="bar">
+      <button id="rotBtn" disabled>↻ Mittelpunkt drehen</button>
+      <span class="hint" style="margin:0">Passen die grünen Linien nicht? Marker-Punkte ziehen.</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Auswertung</h2>
+    <div class="stage">
+      <div class="placeholder" id="resPh">Hier erscheinen die erkannten Sandkörner.</div>
+      <canvas id="result" hidden></canvas>
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--in)"></i>im Viertelkreis</span>
+      <span><i style="background:var(--out)"></i>außerhalb (im Quadrat)</span>
+      <span><i style="background:#9ca3af"></i>nicht gezählt</span>
+    </div>
+    <div class="bar">
+      <label class="inline">Empfindlichkeit <input type="range" id="sens" min="0.50" max="0.92" step="0.01" value="0.72"></label>
+      <label class="inline"><input type="checkbox" id="showPhoto" checked>Foto</label>
+    </div>
+    <div class="hint">Antippen: Korn ausschließen bzw. wieder zählen · auf leere Stelle tippen: Korn hinzufügen</div>
+  </section>
+
+  <section class="card wide">
+    <div class="kpis">
+      <div class="kpi in"><div class="lab">im Viertelkreis</div><div class="num" id="kIn">–</div></div>
+      <div class="kpi out"><div class="lab">außerhalb</div><div class="num" id="kOut">–</div></div>
+      <div class="kpi"><div class="lab">im Quadrat gesamt</div><div class="num" id="kTot">–</div></div>
+      <div class="kpi pi"><div class="lab">π ≈</div><div class="num" id="kPi">–</div></div>
+      <div class="kpi"><div class="lab">Abweichung von π</div><div class="num" id="kErr">–</div></div>
+    </div>
+    <div class="formula" id="formula">π ≈ 4 · (Körner im Viertelkreis) / (Körner im Quadrat)</div>
+  </section>
+
+  <section class="card wide">
+    <div class="bar" style="margin:0 0 8px">
+      <h2 style="margin:0">Klassenergebnis</h2>
+      <span class="spacer"></span>
+      <button id="addBtn" disabled>＋ Ergebnis übernehmen</button>
+      <button id="clearBtn">Liste leeren</button>
+    </div>
+    <table>
+      <thead><tr><th>Wurf</th><th>im Viertelkreis</th><th>im Quadrat</th><th>π ≈</th><th></th></tr></thead>
+      <tbody id="tbody"></tbody>
+      <tfoot><tr><td>Alle zusammen</td><td id="sIn">0</td><td id="sTot">0</td><td id="sPi">–</td><td></td></tr></tfoot>
+    </table>
+    <div class="hint">Je mehr Körner zusammenkommen, desto besser die Schätzung.</div>
+  </section>
+</main>
+
+<div id="printSheet"></div>
+
+<script>
+(() => {
+const PI = Math.PI;
+const $ = id => document.getElementById(id);
+const fmt = (x, d) => x.toLocaleString('de-DE', {minimumFractionDigits: d, maximumFractionDigits: d});
+
+/* ================= Arbeitsblatt (Maße in mm) ================= */
+const SQ = {x: 30, y: 75, s: 150};          // Quadrat: links oben, Seitenlänge
+const MK = {off: 11, size: 12, hole: 5};     // Marker: Abstand Mittelpunkt–Quadratecke, Größe, Loch
+const G = MK.off / SQ.s;
+// Marker-Mittelpunkte in Quadrat-Koordinaten (Ursprung = Kreismittelpunkt unten links, v nach oben)
+// Reihenfolge: [unten links (Ring), oben links, oben rechts, unten rechts]
+const SHEET = [[-G, -G], [-G, 1 + G], [1 + G, 1 + G], [1 + G, -G]];
+
+function sheetSVG() {
+  const {x, y, s} = SQ, o = MK.off, m = MK.size, hm = m / 2, hh = MK.hole / 2;
+  const centers = [[x - o, y + s + o], [x - o, y - o], [x + s + o, y - o], [x + s + o, y + s + o]];
+  const marks = centers.map(([cx, cy], i) =>
+    `<rect x="${cx - hm}" y="${cy - hm}" width="${m}" height="${m}" fill="#000"/>` +
+    (i === 0 ? `<rect x="${cx - hh}" y="${cy - hh}" width="${MK.hole}" height="${MK.hole}" fill="#fff"/>` : '')).join('');
+  const t = (yy, size, txt, extra = '') =>
+    `<text x="105" y="${yy}" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="${size}" ${extra}>${txt}</text>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 297" width="210mm" height="297mm">
+  <rect width="210" height="297" fill="#fff"/>
+  ${t(24, 9, 'π mit Sand', 'font-weight="bold" fill="#000"')}
+  ${t(34, 4, 'Sand aus ca. 40 cm Höhe gleichmäßig über das ganze Quadrat rieseln lassen.', 'fill="#555"')}
+  ${t(40.5, 4, 'Die vier schwarzen Marker frei lassen. Foto möglichst gerade von oben.', 'fill="#555"')}
+  <rect x="${x}" y="${y}" width="${s}" height="${s}" fill="none" stroke="#c8c8c8" stroke-width="0.35"/>
+  <path d="M ${x} ${y} A ${s} ${s} 0 0 1 ${x + s} ${y + s}" fill="none" stroke="#c8c8c8" stroke-width="0.35"/>
+  ${marks}
+  ${t(262, 5, 'π ≈ 4 · (Körner im Viertelkreis) : (Körner im Quadrat)', 'fill="#333"')}
+  ${t(276, 4.5, 'im Viertelkreis: ________   im Quadrat: ________   π ≈ ________', 'fill="#555"')}
+</svg>`;
+}
+$('printSheet').innerHTML = sheetSVG();
+$('printBtn').onclick = () => window.print();
+
+/* ================= Hilfsfunktionen Bildverarbeitung ================= */
+// "Tinte": kleinster Farbkanal -> weißes Papier hell, jeder farbige oder dunkle Sand dunkel
+function inkGray(data, n) {
+  const g = new Float32Array(n);
+  for (let i = 0, j = 0; i < n; i++, j += 4) g[i] = Math.min(data[j], data[j + 1], data[j + 2]);
+  return g;
+}
+function integral(g, w, h) {
+  const I = new Float64Array((w + 1) * (h + 1));
+  for (let y = 0; y < h; y++) {
+    let row = 0;
+    for (let x = 0; x < w; x++) { row += g[y * w + x]; I[(y + 1) * (w + 1) + x + 1] = I[y * (w + 1) + x + 1] + row; }
+  }
+  return I;
+}
+function boxMean(I, w, h, x, y, r) {
+  const x0 = Math.max(0, x - r), x1 = Math.min(w, x + r + 1), y0 = Math.max(0, y - r), y1 = Math.min(h, y + r + 1), W = w + 1;
+  return (I[y1 * W + x1] - I[y0 * W + x1] - I[y1 * W + x0] + I[y0 * W + x0]) / ((x1 - x0) * (y1 - y0));
+}
+function boxBlur(g, w, h, r) {
+  const I = integral(g, w, h), o = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) o[y * w + x] = boxMean(I, w, h, x, y, r);
+  return o;
+}
+function maxFilter(g, w, h, r) {
+  const t = new Float32Array(w * h), o = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let m = 0; const a = Math.max(0, x - r), b = Math.min(w - 1, x + r);
+    for (let k = a; k <= b; k++) { const v = g[y * w + k]; if (v > m) m = v; }
+    t[y * w + x] = m;
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let m = 0; const a = Math.max(0, y - r), b = Math.min(h - 1, y + r);
+    for (let k = a; k <= b; k++) { const v = t[k * w + x]; if (v > m) m = v; }
+    o[y * w + x] = m;
+  }
+  return o;
+}
+function morph(mask, w, h, erode) {    // 3×3 Erosion bzw. Dilatation
+  const t = new Uint8Array(w * h), o = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, l = x > 0 ? mask[i - 1] : 0, r = x < w - 1 ? mask[i + 1] : 0;
+    t[i] = erode ? (mask[i] & l & r) : (mask[i] | l | r);
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, u = y > 0 ? t[i - w] : 0, d = y < h - 1 ? t[i + w] : 0;
+    o[i] = erode ? (t[i] & u & d) : (t[i] | u | d);
+  }
+  return o;
+}
+function label(mask, w, h) {           // Zusammenhangskomponenten (8er-Nachbarschaft)
+  const labels = new Int32Array(w * h), stack = new Int32Array(w * h), comps = [null];
+  let L = 0;
+  for (let i = 0; i < w * h; i++) {
+    if (!mask[i] || labels[i]) continue;
+    const c = {area: 0, sx: 0, sy: 0, minx: w, maxx: 0, miny: h, maxy: 0, touch: false};
+    labels[i] = ++L; let sp = 0; stack[sp++] = i;
+    while (sp) {
+      const j = stack[--sp], x = j % w, y = (j - x) / w;
+      c.area++; c.sx += x; c.sy += y;
+      if (x < c.minx) c.minx = x; if (x > c.maxx) c.maxx = x; if (y < c.miny) c.miny = y; if (y > c.maxy) c.maxy = y;
+      if (x === 0 || y === 0 || x === w - 1 || y === h - 1) c.touch = true;
+      for (let dy = -1; dy <= 1; dy++) {
+        const ny = y + dy; if (ny < 0 || ny >= h) continue;
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx; if (nx < 0 || nx >= w) continue;
+          const k = ny * w + nx;
+          if (mask[k] && !labels[k]) { labels[k] = L; stack[sp++] = k; }
+        }
+      }
+    }
+    c.cx = c.sx / c.area; c.cy = c.sy / c.area;
+    comps.push(c);
+  }
+  return {labels, comps};
+}
+function homography(src, dst) {        // H: src (u,v) -> dst (x,y)
+  const A = [];
+  for (let i = 0; i < 4; i++) {
+    const [u, v] = src[i], [x, y] = dst[i];
+    A.push([u, v, 1, 0, 0, 0, -u * x, -v * x, x]);
+    A.push([0, 0, 0, u, v, 1, -u * y, -v * y, y]);
+  }
+  for (let c = 0; c < 8; c++) {
+    let p = c; for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    [A[c], A[p]] = [A[p], A[c]];
+    for (let r = 0; r < 8; r++) if (r !== c) {
+      const f = A[r][c] / A[c][c]; for (let k = c; k < 9; k++) A[r][k] -= f * A[c][k];
+    }
+  }
+  const h = A.map((row, i) => row[8] / row[i]); h.push(1); return h;
+}
+const applyH = (H, u, v) => { const w = H[6] * u + H[7] * v + H[8]; return [(H[0] * u + H[1] * v + H[2]) / w, (H[3] * u + H[4] * v + H[5]) / w]; };
+
+/* ================= Zustand ================= */
+let srcCv = null, srcW = 0, srcH = 0, srcData = null, srcBW = null; // Foto (max. 2400 px)
+let corners = null;                     // Marker-Mittelpunkte im Foto [BL, TL, TR, BR]
+const R = 900, M = 0.05, RW = Math.round(R * (1 + 2 * M));
+let rect = null;                        // entzerrtes Bild {rgb, gray}
+let ana = null;                         // Analyse {labels, grains, comps}
+let manual = [];                        // von Hand ergänzte Körner (Pixel im entzerrten Bild)
+let lastResult = null;
+
+function setStatus(txt, cls) { const s = $('status'); s.textContent = txt; s.className = cls; }
+
+/* ================= Foto laden ================= */
+function useImage(img, w, h) {
+  const s = Math.min(1, 2400 / Math.max(w, h));
+  srcW = Math.round(w * s); srcH = Math.round(h * s);
+  srcCv = document.createElement('canvas'); srcCv.width = srcW; srcCv.height = srcH;
+  const cx = srcCv.getContext('2d'); cx.drawImage(img, 0, 0, srcW, srcH);
+  srcData = cx.getImageData(0, 0, srcW, srcH).data;
+  makeBW();
+  manual = [];
+  $('photoPh').hidden = true; $('photo').hidden = false; $('rotBtn').disabled = false;
+  const det = detectMarkers();
+  if (det) {
+    corners = det.corners;
+    setStatus(det.confident ? '✓ 4 Marker erkannt' : '⚠ Mittelpunkt unsicher – ggf. „drehen“', det.confident ? 'ok' : 'warn');
+  } else {
+    corners = [[srcW * .15, srcH * .85], [srcW * .15, srcH * .15], [srcW * .85, srcH * .15], [srcW * .85, srcH * .85]];
+    setStatus('⚠ Marker nicht gefunden – Punkte auf die Marker ziehen', 'warn');
+  }
+  layoutPhoto(); drawPhoto(); process();
+}
+// Schwarz-Weiß-Ansicht mit hohem Kontrast (kleinster Farbkanal, an Papierhelligkeit angepasst)
+function makeBW() {
+  const s = Math.min(1, 600 / Math.max(srcW, srcH)), w = Math.round(srcW * s), h = Math.round(srcH * s);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const cx = c.getContext('2d'); cx.drawImage(srcCv, 0, 0, w, h);
+  const g = inkGray(cx.getImageData(0, 0, w, h).data, w * h);
+  const bg = boxBlur(maxFilter(g, w, h, 18), w, h, 20);
+  const out = cx.createImageData(w, h);
+  for (let i = 0; i < w * h; i++) {
+    const v = Math.max(0, Math.min(255, ((g[i] / Math.max(bg[i], 1)) - 0.45) / 0.45 * 255));
+    out.data[4 * i] = out.data[4 * i + 1] = out.data[4 * i + 2] = v; out.data[4 * i + 3] = 255;
+  }
+  cx.putImageData(out, 0, 0); srcBW = c;
+}
+function loadFile(file) {
+  if (!file) return;
+  setStatus('Foto wird ausgewertet …', 'info');
+  const img = new Image();
+  img.onload = () => { setTimeout(() => useImage(img, img.naturalWidth, img.naturalHeight), 20); URL.revokeObjectURL(img.src); };
+  img.onerror = () => setStatus('Bild konnte nicht geladen werden', 'warn');
+  img.src = URL.createObjectURL(file);
+}
+$('camInput').onchange = e => { loadFile(e.target.files[0]); e.target.value = ''; };
+$('fileInput').onchange = e => { loadFile(e.target.files[0]); e.target.value = ''; };
+
+/* ================= Marker finden ================= */
+function detectMarkers() {
+  const s = Math.min(1, 900 / Math.max(srcW, srcH)), w = Math.round(srcW * s), h = Math.round(srcH * s);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const cx = c.getContext('2d'); cx.drawImage(srcCv, 0, 0, w, h);
+  const g = inkGray(cx.getImageData(0, 0, w, h).data, w * h);
+  const I = integral(g, w, h), r = Math.round(Math.min(w, h) / 8), md = Math.min(w, h);
+  const mask = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x; if (g[i] < 0.55 * boxMean(I, w, h, x, y, r)) mask[i] = 1;
+  }
+  const {comps} = label(mask, w, h);
+  const cands = comps.filter(c => {
+    if (!c || c.touch) return false;
+    const bw = c.maxx - c.minx + 1, bh = c.maxy - c.miny + 1;
+    return bw >= md * 0.012 && bh >= md * 0.012 && bw <= md * 0.2 && bh <= md * 0.2 &&
+      Math.max(bw, bh) / Math.min(bw, bh) <= 2.2 && c.area / (bw * bh) >= 0.4;
+  }).sort((a, b) => b.area - a.area).slice(0, 14);
+  if (cands.length < 4) return null;
+
+  let best = null, bestScore = 0;
+  const n = cands.length;
+  for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let d = b + 1; d < n; d++) for (let e = d + 1; e < n; e++) {
+    const q = [cands[a], cands[b], cands[d], cands[e]];
+    const mx = q.reduce((s, c) => s + c.cx, 0) / 4, my = q.reduce((s, c) => s + c.cy, 0) / 4;
+    q.sort((p, o) => Math.atan2(p.cy - my, p.cx - mx) - Math.atan2(o.cy - my, o.cx - mx)); // im Uhrzeigersinn
+    let area = 0, convex = true, sign = 0;
+    for (let i = 0; i < 4; i++) {
+      const p0 = q[i], p1 = q[(i + 1) % 4], p2 = q[(i + 2) % 4];
+      area += p0.cx * p1.cy - p1.cx * p0.cy;
+      const cr = (p1.cx - p0.cx) * (p2.cy - p1.cy) - (p1.cy - p0.cy) * (p2.cx - p1.cx);
+      if (sign && Math.sign(cr) !== sign) convex = false; sign = Math.sign(cr);
+    }
+    area = Math.abs(area) / 2;
+    if (!convex || area < md * md * 0.05) continue;
+    const areas = q.map(c => c.area), ratio = Math.max(...areas) / Math.min(...areas);
+    const size = q.reduce((s, c) => s + Math.sqrt(c.area), 0) / 4 / Math.sqrt(area);
+    const score = area * Math.exp(-(Math.log(ratio) ** 2) / 0.5) * Math.exp(-(Math.log(size / 0.066) ** 2) / 0.3);
+    if (score > bestScore) { bestScore = score; best = q; }
+  }
+  if (!best) return null;
+  // Ringmarker (= Kreismittelpunkt) hat einen hellen Kern
+  const hollow = best.map(c => {
+    const x = Math.round(c.cx), y = Math.round(c.cy); let sum = 0, k = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < w && yy < h) { sum += g[yy * w + xx]; k++; }
+    }
+    return sum / k / Math.max(1, boxMean(I, w, h, x, y, r));
+  });
+  let k = hollow.indexOf(Math.max(...hollow));
+  const confident = hollow[k] > 0.6 && hollow.every((v, i) => i === k || v < 0.45);
+  if (!confident) { // Ersatz: Marker unten links im Bild
+    let bv = -Infinity; best.forEach((c, i) => { const v = c.cy - c.cx; if (v > bv) { bv = v; k = i; } });
+  }
+  const order = [0, 1, 2, 3].map(i => best[(k + i) % 4]);
+  return {corners: order.map(c => [(c.cx + 0.5) / s, (c.cy + 0.5) / s]), confident};
+}
+
+/* ================= Foto-Ansicht mit verschiebbaren Markern ================= */
+const photoCv = $('photo');
+function layoutPhoto() {
+  photoCv.style.aspectRatio = `${srcW} / ${srcH}`;
+  photoCv.style.maxWidth = Math.round(0.72 * window.innerHeight * srcW / srcH) + 'px';
+}
+function drawPhoto() {
+  if (!srcCv) return;
+  const r = photoCv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  photoCv.width = Math.round(r.width * dpr); photoCv.height = Math.round(r.height * dpr);
+  const ctx = photoCv.getContext('2d'), k = photoCv.width / srcW;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(srcBW, 0, 0, photoCv.width, photoCv.height);
+  if (!corners) return;
+  const H = homography(SHEET, corners), P = (u, v) => { const [x, y] = applyH(H, u, v); return [x * k, y * k]; };
+  ctx.lineWidth = 2.5 * dpr; ctx.strokeStyle = '#16a34a';
+  ctx.beginPath(); [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([u, v], i) => { const [x, y] = P(u, v); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+  ctx.closePath(); ctx.stroke();
+  ctx.beginPath();
+  for (let i = 0; i <= 60; i++) { const t = i / 60 * PI / 2, [x, y] = P(Math.cos(t), Math.sin(t)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+  ctx.stroke();
+  corners.forEach(([x, y], i) => {
+    ctx.beginPath(); ctx.arc(x * k, y * k, 13 * dpr, 0, 2 * PI);
+    ctx.fillStyle = i === 0 ? 'rgba(37,99,235,.85)' : 'rgba(22,163,74,.55)'; ctx.fill();
+    ctx.lineWidth = 2.5 * dpr; ctx.strokeStyle = '#fff'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(x * k, y * k, 2 * dpr, 0, 2 * PI); ctx.fillStyle = '#fff'; ctx.fill();
+  });
+  const [bx, by] = corners[0];
+  ctx.font = `800 ${13 * dpr}px Nunito, sans-serif`; ctx.textBaseline = 'middle';
+  const txt = 'Mittelpunkt', tw = ctx.measureText(txt).width;
+  const tx = Math.min(photoCv.width - tw - 6 * dpr, bx * k + 18 * dpr), ty = by * k;
+  ctx.fillStyle = 'rgba(37,99,235,.9)'; ctx.fillRect(tx - 4 * dpr, ty - 10 * dpr, tw + 8 * dpr, 20 * dpr);
+  ctx.fillStyle = '#fff'; ctx.fillText(txt, tx, ty);
+}
+let drag = -1;
+function photoPos(e) {
+  const r = photoCv.getBoundingClientRect();
+  return [(e.clientX - r.left) / r.width * srcW, (e.clientY - r.top) / r.height * srcH, r.width / srcW];
+}
+photoCv.addEventListener('pointerdown', e => {
+  if (!corners) return;
+  const [x, y, sc] = photoPos(e);
+  let bi = -1, bd = 32 / sc;
+  corners.forEach(([cx, cy], i) => { const d = Math.hypot(cx - x, cy - y); if (d < bd) { bd = d; bi = i; } });
+  if (bi >= 0) { drag = bi; photoCv.setPointerCapture(e.pointerId); e.preventDefault(); }
+});
+photoCv.addEventListener('pointermove', e => {
+  const [x, y, sc] = photoPos(e);
+  if (drag >= 0) { corners[drag] = [Math.max(0, Math.min(srcW, x)), Math.max(0, Math.min(srcH, y))]; drawPhoto(); return; }
+  if (corners) photoCv.style.cursor = corners.some(([cx, cy]) => Math.hypot(cx - x, cy - y) < 32 / sc) ? 'grab' : 'default';
+});
+const endDrag = () => { if (drag >= 0) { drag = -1; manual = []; process(); } };
+photoCv.addEventListener('pointerup', endDrag);
+photoCv.addEventListener('pointercancel', endDrag);
+$('rotBtn').onclick = () => {
+  if (!corners) return;
+  corners = [corners[1], corners[2], corners[3], corners[0]]; manual = [];
+  drawPhoto(); process();
+};
+
+/* ================= Entzerren + Körner finden ================= */
+function rectify() {
+  const H = homography(SHEET, corners);
+  const rgb = new Uint8ClampedArray(RW * RW * 4), gray = new Float32Array(RW * RW), d = srcData, W = srcW;
+  for (let py = 0; py < RW; py++) {
+    const v = 1 + M - (py + 0.5) / R;
+    for (let px = 0; px < RW; px++) {
+      const u = (px + 0.5) / R - M, i = py * RW + px, o = 4 * i;
+      const w = H[6] * u + H[7] * v + H[8], x = (H[0] * u + H[1] * v + H[2]) / w, y = (H[3] * u + H[4] * v + H[5]) / w;
+      rgb[o + 3] = 255;
+      if (!(x >= 0 && y >= 0 && x < srcW - 1 && y < srcH - 1)) { rgb[o] = rgb[o + 1] = rgb[o + 2] = 255; gray[i] = 255; continue; }
+      const x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, a = 4 * (y0 * W + x0), b = a + 4, c = a + 4 * W, e = c + 4;
+      for (let ch = 0; ch < 3; ch++)
+        rgb[o + ch] = (d[a + ch] * (1 - fx) + d[b + ch] * fx) * (1 - fy) + (d[c + ch] * (1 - fx) + d[e + ch] * fx) * fy;
+      gray[i] = Math.min(rgb[o], rgb[o + 1], rgb[o + 2]);
+    }
+  }
+  return {rgb, gray};
+}
+const inCircle = (px, py) => { const u = (px + 0.5) / R - M, v = 1 + M - (py + 0.5) / R; return u * u + v * v <= 1; };
+
+function analyze() {
+  const N = RW, g = rect.gray;
+  const bg = boxBlur(maxFilter(g, N, N, 8), N, N, 16);
+  rect.bg = bg;
+  const thr = +$('sens').value, a = Math.round(M * R), b = Math.round((1 + M) * R);
+  let mask = new Uint8Array(N * N);
+  for (let y = a; y < b; y++) for (let x = a; x < b; x++) { const i = y * N + x; if (g[i] < bg[i] * thr) mask[i] = 1; }
+  mask = morph(morph(mask, N, N, true), N, N, false); // dünne Linien (Kreisbogen, Rand) entfernen
+  const {labels, comps} = label(mask, N, N);
+  for (let c = 1; c < comps.length; c++) comps[c].nin = 0;
+  for (let i = 0; i < N * N; i++) { const L = labels[i]; if (L) { const x = i % N; if (inCircle(x, (i - x) / N)) comps[L].nin++; } }
+  const areas = comps.slice(1).map(c => c.area).filter(A => A >= 12).sort((p, q) => p - q);
+  const med = areas.length ? areas[areas.length >> 1] : 30;
+  for (let c = 1; c < comps.length; c++) {
+    const C = comps[c];
+    C.valid = C.area >= Math.max(12, 0.3 * med);
+    if (!C.valid) continue;
+    C.n = C.area < 1.7 * med ? 1 : Math.max(2, Math.round(C.area / (1.1 * med)));   // große Einzelkörner nicht doppelt zählen
+    C.inside = C.n === 1 ? (inCircle(Math.round(C.cx), Math.round(C.cy)) ? 1 : 0) : Math.round(C.n * C.nin / C.area);
+    C.ignored = C.area > 25 * med;   // sehr große Flecken (Schatten, Finger …) erst einmal nicht zählen
+  }
+  ana = {labels, comps, med};
+}
+function count() {
+  let inn = 0, tot = 0;
+  for (let c = 1; c < ana.comps.length; c++) { const C = ana.comps[c]; if (C.valid && !C.ignored) { inn += C.inside; tot += C.n; } }
+  manual.forEach(p => { tot++; if (inCircle(p.x, p.y)) inn++; });
+  return {inn, tot};
+}
+function process() {
+  if (!corners) return;
+  rect = rectify(); analyze(); renderResult(); updateNumbers();
+}
+$('sens').oninput = () => { if (rect) { analyze(); renderResult(); updateNumbers(); } };
+$('showPhoto').onchange = () => rect && renderResult();
+
+/* ================= Ergebnis zeichnen ================= */
+const resCv = $('result');
+function renderResult() {
+  $('resPh').hidden = true; resCv.hidden = false;
+  resCv.width = RW; resCv.height = RW;
+  const ctx = resCv.getContext('2d'), img = ctx.createImageData(RW, RW), D = img.data, N = RW;
+  const showP = $('showPhoto').checked, {labels, comps} = ana, g = rect.gray, bg = rect.bg;
+  for (let i = 0; i < N * N; i++) {
+    const o = 4 * i; D[o + 3] = 255;
+    const L = labels[i], C = L ? comps[L] : null;
+    if (C && C.valid) {
+      let col;
+      if (C.ignored) col = [156, 163, 175];
+      else {
+        const x = i % N, ins = C.n === 1 ? C.inside === 1 : inCircle(x, (i - x) / N);
+        col = ins ? [37, 99, 235] : [245, 158, 11];
+      }
+      D[o] = col[0]; D[o + 1] = col[1]; D[o + 2] = col[2];
+    } else {
+      // Schwarz-Weiß mit hohem Kontrast, aufgehellt
+      let v = 255;
+      if (showP) { const n = g[i] / Math.max(bg[i], 1); v = Math.max(0, Math.min(255, (n - 0.45) / 0.45 * 255)); v = 120 + v * 0.53; }
+      D[o] = D[o + 1] = D[o + 2] = v;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const a = M * R, b = (1 + M) * R;
+  ctx.lineWidth = 3; ctx.strokeStyle = '#111827';
+  ctx.strokeRect(a, a, R, R);
+  ctx.beginPath(); ctx.arc(a, b, R, -PI / 2, 0); ctx.stroke();
+  // Klumpen beschriften
+  ctx.font = '800 22px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 4;
+  for (let c = 1; c < comps.length; c++) {
+    const C = comps[c]; if (!C.valid || C.n < 2 || C.ignored) continue;
+    const x = Math.min(b - 12, C.maxx + 12), y = Math.max(a + 12, C.miny - 4);
+    ctx.strokeStyle = '#fff'; ctx.strokeText(C.n, x, y); ctx.fillStyle = '#111827'; ctx.fillText(C.n, x, y);
+  }
+  manual.forEach(p => {
+    ctx.beginPath(); ctx.arc(p.x, p.y, 9, 0, 2 * PI);
+    ctx.fillStyle = inCircle(p.x, p.y) ? '#2563eb' : '#f59e0b'; ctx.fill();
+    ctx.strokeStyle = '#111827'; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(p.x - 5, p.y); ctx.lineTo(p.x + 5, p.y); ctx.moveTo(p.x, p.y - 5); ctx.lineTo(p.x, p.y + 5);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+  });
+}
+resCv.addEventListener('click', e => {
+  if (!ana) return;
+  const r = resCv.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width * RW, y = (e.clientY - r.top) / r.height * RW;
+  const xi = Math.round(x), yi = Math.round(y);
+  // Klick auf erkanntes Korn (mit kleiner Toleranz)
+  for (let rr = 0; rr <= 6; rr += 2) for (let dy = -rr; dy <= rr; dy += 2) for (let dx = -rr; dx <= rr; dx += 2) {
+    const xx = xi + dx, yy = yi + dy; if (xx < 0 || yy < 0 || xx >= RW || yy >= RW) continue;
+    const L = ana.labels[yy * RW + xx], C = L && ana.comps[L];
+    if (C && C.valid) { C.ignored = !C.ignored; renderResult(); updateNumbers(); return; }
+  }
+  const mi = manual.findIndex(p => Math.hypot(p.x - x, p.y - y) < 14);
+  if (mi >= 0) manual.splice(mi, 1);
+  else {
+    const a = M * R, b = (1 + M) * R;
+    if (x < a || y < a || x > b || y > b) return;
+    manual.push({x, y});
+  }
+  renderResult(); updateNumbers();
+});
+
+function updateNumbers() {
+  const {inn, tot} = count();
+  $('kIn').textContent = inn; $('kOut').textContent = tot - inn; $('kTot').textContent = tot;
+  if (tot) {
+    const p = 4 * inn / tot;
+    $('kPi').textContent = fmt(p, 3); $('kErr').textContent = fmt(Math.abs(p - PI), 3);
+    $('formula').textContent = `π ≈ 4 · ${inn} / ${tot} = ${fmt(p, 3)}`;
+  } else { $('kPi').textContent = $('kErr').textContent = '–'; $('formula').textContent = 'π ≈ 4 · (Körner im Viertelkreis) / (Körner im Quadrat)'; }
+  lastResult = tot ? {inn, tot} : null;
+  $('addBtn').disabled = !lastResult;
+}
+
+/* ================= Klassenergebnis ================= */
+const KEY = 'pi-sand-klasse-v1';
+let list = []; try { list = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { list = []; }
+function renderList() {
+  const tb = $('tbody'); tb.innerHTML = '';
+  let si = 0, st = 0;
+  list.forEach((r, i) => {
+    si += r.inn; st += r.tot;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${i + 1}</td><td>${r.inn}</td><td>${r.tot}</td><td>${fmt(4 * r.inn / r.tot, 3)}</td><td><button aria-label="löschen">✕</button></td>`;
+    tr.querySelector('button').onclick = () => { list.splice(i, 1); save(); };
+    tb.appendChild(tr);
+  });
+  $('sIn').textContent = si; $('sTot').textContent = st; $('sPi').textContent = st ? fmt(4 * si / st, 3) : '–';
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {} renderList(); }
+$('addBtn').onclick = () => { if (lastResult) { list.push(lastResult); save(); $('addBtn').disabled = true; } };
+$('clearBtn').onclick = () => { if (!list.length || confirm('Klassenliste wirklich leeren?')) { list = []; save(); } };
+renderList();
+
+/* ================= Beispielfoto (simuliert) ================= */
+async function makeDemo() {
+  setStatus('Beispielfoto wird erzeugt …', 'info');
+  const pm = 6, SW = 210 * pm, SH = 297 * pm;
+  const sheet = document.createElement('canvas'); sheet.width = SW; sheet.height = SH;
+  const sx = sheet.getContext('2d');
+  const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(sheetSVG());
+  await im.decode(); sx.drawImage(im, 0, 0, SW, SH);
+  // farbiger Dekosand: zufällige Farbe pro Beispiel
+  const palettes = [[60, 45, 35], [190, 40, 40], [40, 80, 180], [30, 130, 70], [120, 60, 150]];
+  const base = palettes[Math.floor(Math.random() * palettes.length)];
+  const markerC = [[SQ.x - MK.off, SQ.y + SQ.s + MK.off], [SQ.x - MK.off, SQ.y - MK.off], [SQ.x + SQ.s + MK.off, SQ.y - MK.off], [SQ.x + SQ.s + MK.off, SQ.y + SQ.s + MK.off]];
+  const grain = (gx, gy) => {
+    const rad = (0.55 + Math.random() * 0.4) * pm, k = 7, sh = 0.8 + Math.random() * 0.4;
+    sx.beginPath();
+    for (let i = 0; i < k; i++) {
+      const t = i / k * 2 * PI, rr = rad * (0.75 + Math.random() * 0.4);
+      const px = gx * pm + Math.cos(t) * rr, py = gy * pm + Math.sin(t) * rr;
+      i ? sx.lineTo(px, py) : sx.moveTo(px, py);
+    }
+    sx.closePath();
+    sx.fillStyle = `rgb(${base.map(c => Math.min(255, Math.round(c * sh))).join(',')})`; sx.fill();
+  };
+  let tIn = 0, tTot = 0;
+  const cnt = 380 + Math.floor(Math.random() * 120);
+  for (let i = 0; i < cnt; i++) {
+    const gx = SQ.x - 6 + Math.random() * (SQ.s + 12), gy = SQ.y - 6 + Math.random() * (SQ.s + 12);
+    if (markerC.some(([mx, my]) => Math.hypot(mx - gx, my - gy) < 11)) continue;
+    const add = (x, y) => { grain(x, y); const u = (x - SQ.x) / SQ.s, v = (SQ.y + SQ.s - y) / SQ.s;
+      if (u >= 0 && u <= 1 && v >= 0 && v <= 1) { tTot++; if (u * u + v * v <= 1) tIn++; } };
+    add(gx, gy);
+    if (Math.random() < 0.06) add(gx + 1.3, gy + 0.4 * (Math.random() - 0.5));
+  }
+  // Foto: perspektivisch verzerrt, evtl. gedreht, ungleichmäßig beleuchtet
+  const PW = 1500, PH = 2000, pd = sheet.getContext('2d').getImageData(0, 0, SW, SH).data;
+  const jit = () => (Math.random() - 0.5) * 120;
+  let dst = [[180 + jit(), 170 + jit()], [1320 + jit(), 210 + jit()], [1390 + jit(), 1840 + jit()], [110 + jit(), 1790 + jit()]];
+  const rot = Math.floor(Math.random() * 4); dst = dst.slice(rot).concat(dst.slice(0, rot));
+  const Hinv = homography(dst, [[0, 0], [210, 0], [210, 297], [0, 297]]);
+  const photo = document.createElement('canvas'); photo.width = PW; photo.height = PH;
+  const px = photo.getContext('2d'), out = px.createImageData(PW, PH), O = out.data;
+  const tint = [0.98 + Math.random() * 0.04, 0.95, 0.88];
+  for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) {
+    const [mx, my] = applyH(Hinv, x, y), o = 4 * (y * PW + x);
+    let col;
+    if (mx >= 0 && my >= 0 && mx < 210 && my < 297) {
+      const j = 4 * (Math.floor(my * pm) * SW + Math.floor(mx * pm)); col = [pd[j], pd[j + 1], pd[j + 2]];
+    } else col = [150, 128, 100];
+    const light = 0.72 + 0.28 * (x / PW) + 0.1 * Math.sin(y / PH * 3), nz = (Math.random() - 0.5) * 14;
+    for (let ch = 0; ch < 3; ch++) O[o + ch] = col[ch] * light * tint[ch] + nz;
+    O[o + 3] = 255;
+  }
+  px.putImageData(out, 0, 0);
+  window.demoTruth = {inn: tIn, tot: tTot};
+  useImage(photo, PW, PH);
+}
+$('demoBtn').onclick = () => setTimeout(makeDemo, 20);
+
+let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (srcCv) { layoutPhoto(); drawPhoto(); } }, 120); });
+})();
+</script>
+</body>
+</html>
