@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pi annähern – Monte-Carlo vs. Streifenmethode</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f3f5f9; --card:#fff; --ink:#1f2937; --muted:#6b7280; --line:#e5e7eb;
+    --mc:#2563eb; --mc-soft:#dbeafe; --out:#f59e0b;
+    --st:#7c3aed; --st-soft:#ede9fe; --pi:#111827;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Nunito,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+  header{padding:18px 24px 4px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;max-width:1400px;margin:0 auto}
+  h1{margin:0;font-size:1.7rem;font-weight:800;letter-spacing:-.01em}
+  header p{margin:0;color:var(--muted);font-weight:600}
+  main{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:12px 24px 28px;max-width:1400px;margin:0 auto}
+  @media (max-width:900px){main{grid-template-columns:1fr;padding:10px 12px 24px}}
+  .card{background:var(--card);border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.06),0 6px 20px rgba(0,0,0,.04);padding:16px 18px;min-width:0}
+  .wide{grid-column:1/-1}
+  h2{font-size:1.15rem;margin:0 0 4px;font-weight:800;display:flex;align-items:center;gap:8px}
+  h2 .dot{width:12px;height:12px;border-radius:50%}
+  .formula{border-radius:10px;padding:8px 12px;font-weight:700;margin:8px 0 12px;font-size:.98rem}
+  .mc .formula{background:var(--mc-soft);color:#1e3a8a}
+  .st .formula{background:var(--st-soft);color:#4c1d95}
+  .formula small{display:block;font-weight:600;opacity:.8;font-size:.82rem}
+  .canvaswrap{position:relative;width:100%;max-width:440px;margin:0 auto;aspect-ratio:1}
+  .canvaswrap canvas{width:100%;height:100%;display:block}
+  .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
+  button{font:inherit;font-weight:700;border:1px solid var(--line);background:#fff;color:var(--ink);padding:7px 13px;border-radius:10px;cursor:pointer;transition:background .15s,border-color .15s}
+  button:hover{background:#f9fafb;border-color:#cbd5e1}
+  .mc button.primary{background:var(--mc);border-color:var(--mc);color:#fff}
+  .mc button.primary:hover{background:#1d4ed8}
+  button.on,button.on:hover{background:var(--ink);border-color:var(--ink);color:#fff}
+  .spacer{flex:1}
+  label.inline{display:flex;align-items:center;gap:6px;color:var(--muted);font-weight:700;cursor:pointer;user-select:none}
+  input[type=range]{flex:1;min-width:140px}
+  .st input{accent-color:var(--st)}
+  .nbig{font-size:1.5rem;font-weight:800;min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:12px}
+  .kpi{background:#f8fafc;border-radius:10px;padding:8px 11px}
+  .kpi .lab{color:var(--muted);font-size:.78rem;font-weight:700}
+  .kpi .num{font-size:1.3rem;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .kpi.main .num{color:var(--accent)}
+  .mc{--accent:var(--mc)} .st{--accent:var(--st)}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--muted);font-weight:600;font-size:.86rem;margin-top:8px}
+  .legend i{display:inline-block;width:13px;height:13px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+  .legend i.round{border-radius:50%}
+  .chead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-bottom:8px}
+  .chead h2{margin:0}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .seg button{border:0;border-radius:0;padding:6px 12px}
+  #chart{width:100%;height:330px;display:block}
+  .vs{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:stretch;margin-top:12px}
+  @media (max-width:640px){.vs{grid-template-columns:1fr}.vs .mid{display:none}}
+  .vsbox{border-radius:12px;padding:10px 14px;border:2px solid transparent}
+  .vsbox.mcb{background:var(--mc-soft)} .vsbox.stb{background:var(--st-soft)}
+  .vsbox.win{border-color:#16a34a}
+  .vsbox .t{font-weight:800}
+  .vsbox .v{font-variant-numeric:tabular-nums;font-weight:700}
+  .vsbox .badge{float:right;background:#16a34a;color:#fff;border-radius:999px;padding:1px 9px;font-size:.78rem;font-weight:800;display:none}
+  .vsbox.win .badge{display:inline-block}
+  .vs .mid{align-self:center;font-weight:800;color:var(--muted)}
+  .hint{color:var(--muted);font-size:.86rem;margin-top:8px;font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <h1>π annähern</h1>
+  <p>Viertelkreis mit r = 1 im Einheitsquadrat: Fläche = π/4</p>
+</header>
+
+<main>
+  <!-- Monte-Carlo -->
+  <section class="card mc">
+    <h2><span class="dot" style="background:var(--mc)"></span>Monte-Carlo-Methode</h2>
+    <div class="formula">π ≈ 4 · Treffer / Punkte
+      <small>Zufällige Punkte im Quadrat – Anteil der Punkte im Viertelkreis ≈ π/4</small></div>
+    <div class="canvaswrap"><canvas id="mcCanvas"></canvas></div>
+    <div class="legend">
+      <span><i class="round" style="background:var(--mc)"></i>im Kreis (Treffer)</span>
+      <span><i class="round" style="background:var(--out)"></i>außerhalb</span>
+    </div>
+    <div class="bar">
+      <button data-add="1">+1</button>
+      <button data-add="10">+10</button>
+      <button data-add="100">+100</button>
+      <button data-add="1000">+1000</button>
+      <button id="mcAuto" class="primary">▶ Start</button>
+      <span class="spacer"></span>
+      <button id="mcReset">↺ Neu</button>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><div class="lab">Punkte N</div><div class="num" id="mcN">0</div></div>
+      <div class="kpi"><div class="lab">Treffer</div><div class="num" id="mcK">0</div></div>
+      <div class="kpi main"><div class="lab">π ≈</div><div class="num" id="mcPi">–</div></div>
+      <div class="kpi"><div class="lab">Abweichung</div><div class="num" id="mcErr">–</div></div>
+    </div>
+  </section>
+
+  <!-- Streifen -->
+  <section class="card st">
+    <h2><span class="dot" style="background:var(--st)"></span>Streifenmethode</h2>
+    <div class="formula">π ≈ 4 · (Summe der Streifenflächen)
+      <small>n Streifen der Breite 1/n, Höhe √(1 − x²) – Untersumme &lt; π/4 &lt; Obersumme</small></div>
+    <div class="canvaswrap"><canvas id="stCanvas"></canvas></div>
+    <div class="legend">
+      <label class="inline"><input type="checkbox" id="showOber" checked><i style="background:#ddd6fe;border:1.5px solid var(--st)"></i>Obersumme</label>
+      <label class="inline"><input type="checkbox" id="showUnter" checked><i style="background:#8b5cf6"></i>Untersumme</label>
+    </div>
+    <div class="bar">
+      <span style="font-weight:800">n =</span>
+      <input type="range" id="stSlider" min="0" max="0" value="0" aria-label="Anzahl der Streifen">
+      <span class="nbig" id="stNbig">4</span>
+      <button id="stMinus" aria-label="weniger Streifen">−</button>
+      <button id="stPlus" aria-label="mehr Streifen">+</button>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><div class="lab">4 · Untersumme</div><div class="num" id="stLo">–</div></div>
+      <div class="kpi"><div class="lab">4 · Obersumme</div><div class="num" id="stHi">–</div></div>
+      <div class="kpi main"><div class="lab">π ≈ Mittelwert</div><div class="num" id="stPi">–</div></div>
+      <div class="kpi"><div class="lab">Abweichung</div><div class="num" id="stErr">–</div></div>
+    </div>
+  </section>
+
+  <!-- Vergleich -->
+  <section class="card wide">
+    <div class="chead">
+      <h2>Vergleich</h2>
+      <div class="seg" role="group" aria-label="Darstellung">
+        <button id="viewEst" class="on">Schätzwert</button>
+        <button id="viewErr">Abweichung von π</button>
+      </div>
+      <span class="spacer"></span>
+      <div class="legend" style="margin:0">
+        <span><i style="background:var(--mc)"></i>Monte-Carlo</span>
+        <span><i style="background:var(--st)"></i>Streifen (Mittelwert)</span>
+        <span id="legBand"><i style="background:#ddd6fe"></i>Unter-/Obersumme</span>
+        <span><i style="background:var(--pi);height:3px;vertical-align:3px"></i>π</span>
+      </div>
+    </div>
+    <canvas id="chart"></canvas>
+    <div class="vs">
+      <div class="vsbox mcb" id="vsMc"><span class="badge">näher an π</span>
+        <div class="t" id="vsMcT">Monte-Carlo</div><div class="v" id="vsMcV">–</div></div>
+      <div class="mid">gleicher Aufwand</div>
+      <div class="vsbox stb" id="vsSt"><span class="badge">näher an π</span>
+        <div class="t" id="vsStT">Streifen</div><div class="v" id="vsStV">–</div></div>
+    </div>
+    <div class="hint">Gleicher Aufwand: so viele Streifen, wie Monte-Carlo Punkte hat. Starte die Monte-Carlo-Simulation mehrmals neu – was fällt auf?</div>
+  </section>
+</main>
+
+<script>
+(() => {
+const PI = Math.PI;
+const fmtInt = n => n.toLocaleString('de-DE');
+const fmtDec = (x, d = 5) => x.toLocaleString('de-DE', {minimumFractionDigits: d, maximumFractionDigits: d});
+const fmtErr = e => e === 0 ? '0' : e >= 0.001 ? fmtDec(e, 4) : e.toExponential(1).replace('.', ',').replace('e-', ' · 10⁻').replace(/⁻(\d+)/, (m, d) => '⁻' + [...d].map(c => '⁰¹²³⁴⁵⁶⁷⁸⁹'[c]).join(''));
+
+function setupCanvas(cv) {
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return {ctx, w: r.width, h: r.height};
+}
+
+// Geometrie des Einheitsquadrats im Canvas
+function frame(w, h) {
+  const pad = 26, s = Math.min(w, h) - pad - 8;
+  return {x0: pad, y0: 8 + s, s, X: x => pad + x * s, Y: y => 8 + s - y * s};
+}
+function drawAxes(ctx, f) {
+  ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 1.5;
+  ctx.strokeRect(f.X(0), f.Y(1), f.s, f.s);
+  ctx.fillStyle = '#6b7280'; ctx.font = '700 12px Nunito, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  ctx.fillText('0', f.X(0), f.y0 + 4); ctx.fillText('1', f.X(1), f.y0 + 4);
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  ctx.fillText('1', f.X(0) - 6, f.Y(1));
+}
+function drawArc(ctx, f, color = '#111827', lw = 2.5) {
+  ctx.beginPath(); ctx.arc(f.X(0), f.Y(0), f.s, -PI / 2, 0);
+  ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.stroke();
+}
+
+/* ---------------- Monte-Carlo ---------------- */
+const mcCv = document.getElementById('mcCanvas');
+const MAXSTORE = 300000, MAXN = 1000000;
+let px = new Float32Array(MAXSTORE), py = new Float32Array(MAXSTORE);
+let N = 0, K = 0, mcHist = [], nextRec = 1, auto = false, mcG = null;
+
+function dotR(n) { return n < 200 ? 3.2 : n < 2000 ? 2 : n < 20000 ? 1.1 : 0.7; }
+function mcRedrawAll() {
+  mcG = setupCanvas(mcCv);
+  const {ctx, w, h} = mcG, f = frame(w, h); mcG.f = f;
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = '#f8fafc'; ctx.fillRect(f.X(0), f.Y(1), f.s, f.s);
+  const m = Math.min(N, MAXSTORE), r = dotR(N);
+  for (let i = 0; i < m; i++) plotDot(ctx, f, px[i], py[i], r);
+  drawAxes(ctx, f); drawArc(ctx, f);
+}
+function plotDot(ctx, f, x, y, r) {
+  ctx.fillStyle = x * x + y * y <= 1 ? '#2563eb' : '#f59e0b';
+  if (r < 1.5) ctx.fillRect(f.X(x) - r, f.Y(y) - r, 2 * r, 2 * r);
+  else { ctx.beginPath(); ctx.arc(f.X(x), f.Y(y), r, 0, 2 * PI); ctx.fill(); }
+}
+function mcAdd(m) {
+  m = Math.min(m, MAXN - N); if (m <= 0) { stopAuto(); return; }
+  const {ctx, f} = mcG, r = dotR(N + m);
+  for (let i = 0; i < m; i++) {
+    const x = Math.random(), y = Math.random();
+    if (x * x + y * y <= 1) K++;
+    if (N < MAXSTORE) { px[N] = x; py[N] = y; }
+    N++;
+    plotDot(ctx, f, x, y, r);
+    if (N >= nextRec) { mcHist.push([N, 4 * K / N]); nextRec = Math.max(N + 1, Math.floor(N * 1.03)); }
+  }
+  drawArc(ctx, f);
+  mcUpdate();
+}
+function mcUpdate() {
+  document.getElementById('mcN').textContent = fmtInt(N);
+  document.getElementById('mcK').textContent = fmtInt(K);
+  const est = N ? 4 * K / N : null;
+  document.getElementById('mcPi').textContent = est === null ? '–' : fmtDec(est);
+  document.getElementById('mcErr').textContent = est === null ? '–' : fmtErr(Math.abs(est - PI));
+  scheduleChart();
+}
+function mcReset() {
+  stopAuto(); N = 0; K = 0; mcHist = []; nextRec = 1; mcRedrawAll(); mcUpdate();
+}
+const autoBtn = document.getElementById('mcAuto');
+function stopAuto() { auto = false; autoBtn.textContent = '▶ Start'; }
+function loop() {
+  if (!auto) return;
+  mcAdd(Math.max(1, Math.min(4000, Math.floor(N / 25))));
+  if (auto) requestAnimationFrame(loop);
+}
+autoBtn.onclick = () => {
+  if (auto) { stopAuto(); return; }
+  auto = true; autoBtn.textContent = '⏸ Pause'; requestAnimationFrame(loop);
+};
+document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => mcAdd(+b.dataset.add));
+document.getElementById('mcReset').onclick = mcReset;
+
+/* ---------------- Streifen ---------------- */
+const stCv = document.getElementById('stCanvas');
+const STEPS = [];
+for (let i = 1; i <= 20; i++) STEPS.push(i);
+[25, 30, 40, 50, 60, 80, 100, 150, 200, 300, 500, 1000, 2000, 5000, 10000, 100000, 1000000].forEach(v => STEPS.push(v));
+const slider = document.getElementById('stSlider');
+slider.max = STEPS.length - 1; slider.value = STEPS.indexOf(4);
+
+const sumCache = new Map();
+function lowerSum(n, cache = true) {   // Untersumme (Fläche, ohne Faktor 4)
+  if (sumCache.has(n)) return sumCache.get(n);
+  let s = 0; const d = 1 / n;
+  for (let i = 1; i <= n; i++) { const x = i * d; s += Math.sqrt(Math.max(0, 1 - x * x)); }
+  s *= d; if (cache) sumCache.set(n, s); return s;
+}
+const stimates = (n, cache) => { const lo = 4 * lowerSum(n, cache), hi = lo + 4 / n; return {lo, hi, mid: (lo + hi) / 2}; };
+const nStrip = () => STEPS[+slider.value];
+
+function stDraw() {
+  const {ctx, w, h} = setupCanvas(stCv), f = frame(w, h), n = nStrip(), d = 1 / n;
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = '#f8fafc'; ctx.fillRect(f.X(0), f.Y(1), f.s, f.s);
+  const showO = document.getElementById('showOber').checked, showU = document.getElementById('showUnter').checked;
+  const fn = x => Math.sqrt(Math.max(0, 1 - x * x));
+  const outline = n <= f.s / 4;
+  if (n <= f.s * 2) {
+    if (showO) {
+      ctx.fillStyle = '#ddd6fe'; ctx.strokeStyle = '#7c3aed'; ctx.lineWidth = 1;
+      for (let i = 0; i < n; i++) {
+        const x = i * d, y = fn(x);
+        ctx.fillRect(f.X(x), f.Y(y), d * f.s, y * f.s);
+        if (outline) ctx.strokeRect(f.X(x), f.Y(y), d * f.s, y * f.s);
+      }
+    }
+    if (showU) {
+      ctx.fillStyle = '#8b5cf6'; ctx.strokeStyle = '#5b21b6'; ctx.lineWidth = 1;
+      for (let i = 0; i < n; i++) {
+        const x = i * d, y = fn(x + d);
+        ctx.fillRect(f.X(x), f.Y(y), d * f.s, y * f.s);
+        if (outline && y > 0) ctx.strokeRect(f.X(x), f.Y(y), d * f.s, y * f.s);
+      }
+    }
+  } else {
+    // Mehr Streifen als Pixel: Flächen sind optisch identisch mit dem Viertelkreis
+    ctx.beginPath(); ctx.moveTo(f.X(0), f.Y(0)); ctx.arc(f.X(0), f.Y(0), f.s, -PI / 2, 0); ctx.closePath();
+    ctx.fillStyle = showU ? '#8b5cf6' : showO ? '#ddd6fe' : 'transparent'; ctx.fill();
+  }
+  drawAxes(ctx, f); drawArc(ctx, f, '#111827', 2);
+}
+function stUpdate() {
+  const n = nStrip(), e = stimates(n);
+  document.getElementById('stNbig').textContent = fmtInt(n);
+  document.getElementById('stLo').textContent = fmtDec(e.lo);
+  document.getElementById('stHi').textContent = fmtDec(e.hi);
+  document.getElementById('stPi').textContent = fmtDec(e.mid);
+  document.getElementById('stErr').textContent = fmtErr(Math.abs(e.mid - PI));
+  stDraw(); scheduleChart();
+}
+slider.oninput = stUpdate;
+document.getElementById('stMinus').onclick = () => { slider.value = Math.max(0, +slider.value - 1); stUpdate(); };
+document.getElementById('stPlus').onclick = () => { slider.value = Math.min(STEPS.length - 1, +slider.value + 1); stUpdate(); };
+document.getElementById('showOber').onchange = stDraw;
+document.getElementById('showUnter').onchange = stDraw;
+
+/* ---------------- Vergleich ---------------- */
+const chartCv = document.getElementById('chart');
+let view = 'est', chartPending = false;
+const vEst = document.getElementById('viewEst'), vErr = document.getElementById('viewErr');
+vEst.onclick = () => { view = 'est'; vEst.classList.add('on'); vErr.classList.remove('on'); drawChart(); };
+vErr.onclick = () => { view = 'err'; vErr.classList.add('on'); vEst.classList.remove('on'); drawChart(); };
+
+function scheduleChart() {
+  if (chartPending) return; chartPending = true;
+  requestAnimationFrame(() => { chartPending = false; drawChart(); updateVs(); });
+}
+const sup = s => String(s).replace(/-/g, '⁻').replace(/\d/g, c => '⁰¹²³⁴⁵⁶⁷⁸⁹'[c]);
+
+function drawChart() {
+  const {ctx, w, h} = setupCanvas(chartCv);
+  ctx.clearRect(0, 0, w, h);
+  const L = 64, R = 16, T = 12, B = 36, pw = w - L - R, ph = h - T - B;
+  const xmaxExp = Math.min(6, Math.max(3, Math.ceil(Math.log10(Math.max(N, nStrip(), 1) * 1.0001))));
+  const X = n => L + Math.log10(n) / xmaxExp * pw;
+  let Y, yTicks;
+  if (view === 'est') {
+    const y0 = 2.6, y1 = 3.7;
+    Y = v => T + (y1 - v) / (y1 - y0) * ph;
+    yTicks = [2.7, 2.8, 2.9, 3.0, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6].map(v => [v, v.toFixed(1).replace('.', ',')]);
+  } else {
+    const e0 = -9, e1 = 0;
+    Y = v => T + (e1 - Math.log10(Math.max(v, 1e-9))) / (e1 - e0) * ph;
+    yTicks = [];
+    for (let e = e0; e <= e1; e++) yTicks.push([Math.pow(10, e), e === 0 ? '1' : '10' + sup(e)]);
+  }
+  // Gitter
+  ctx.font = '600 12px Nunito, sans-serif'; ctx.fillStyle = '#6b7280'; ctx.strokeStyle = '#eef0f3'; ctx.lineWidth = 1;
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (const [v, lab] of yTicks) {
+    const y = Y(v); ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(L + pw, y); ctx.stroke();
+    ctx.fillText(lab, L - 8, y);
+  }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (let e = 0; e <= xmaxExp; e++) {
+    const x = X(Math.pow(10, e)); ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, T + ph); ctx.stroke();
+    ctx.fillText(e <= 4 ? fmtInt(Math.pow(10, e)) : '10' + sup(e), x, T + ph + 6);
+  }
+  ctx.fillStyle = '#374151'; ctx.font = '700 12px Nunito, sans-serif';
+  ctx.textAlign = 'right'; ctx.fillText('Anzahl Punkte bzw. Streifen →', L + pw, T + ph + 20);
+  ctx.save(); ctx.translate(14, T + ph / 2); ctx.rotate(-PI / 2); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(view === 'est' ? 'Schätzwert' : 'Abweichung |Schätzwert − π|', 0, 0); ctx.restore();
+
+  ctx.save(); ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip();
+  // π-Linie
+  if (view === 'est') {
+    ctx.strokeStyle = '#111827'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+    ctx.beginPath(); ctx.moveTo(L, Y(PI)); ctx.lineTo(L + pw, Y(PI)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#111827'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.fillText('π', L + 6, Y(PI) - 2);
+  }
+  // Streifen-Kurven (log-verteilte Stützstellen)
+  const ns = []; const maxN = Math.pow(10, xmaxExp);
+  for (let k = 0; k <= 240; k++) { const n = Math.round(Math.pow(maxN, k / 240)); if (!ns.length || n !== ns[ns.length - 1]) ns.push(n); }
+  const S = ns.map(n => [n, stimates(n)]);
+  if (view === 'est') {
+    ctx.beginPath();
+    S.forEach(([n, e], i) => i ? ctx.lineTo(X(n), Y(e.hi)) : ctx.moveTo(X(n), Y(e.hi)));
+    for (let i = S.length - 1; i >= 0; i--) ctx.lineTo(X(S[i][0]), Y(S[i][1].lo));
+    ctx.closePath(); ctx.fillStyle = 'rgba(167,139,250,.28)'; ctx.fill();
+  } else {
+    ctx.strokeStyle = '#c4b5fd'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); S.forEach(([n, e], i) => i ? ctx.lineTo(X(n), Y(PI - e.lo)) : ctx.moveTo(X(n), Y(PI - e.lo))); ctx.stroke();
+  }
+  ctx.strokeStyle = '#7c3aed'; ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  S.forEach(([n, e], i) => { const v = view === 'est' ? e.mid : Math.abs(e.mid - PI); i ? ctx.lineTo(X(n), Y(v)) : ctx.moveTo(X(n), Y(v)); });
+  ctx.stroke();
+  // Monte-Carlo-Kurve
+  if (mcHist.length) {
+    const pts = mcHist.slice(); if (pts[pts.length - 1][0] !== N) pts.push([N, 4 * K / N]);
+    ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2.2; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    pts.forEach(([n, v], i) => { const yy = view === 'est' ? v : Math.abs(v - PI); i ? ctx.lineTo(X(n), Y(yy)) : ctx.moveTo(X(n), Y(yy)); });
+    ctx.stroke();
+  }
+  ctx.restore();
+  // aktuelle Marker
+  const dot = (x, y, c) => { ctx.beginPath(); ctx.arc(x, Math.max(T, Math.min(T + ph, y)), 6, 0, 2 * PI); ctx.fillStyle = c; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); };
+  const n = nStrip(), e = stimates(n);
+  dot(X(n), Y(view === 'est' ? e.mid : Math.abs(e.mid - PI)), '#7c3aed');
+  if (N) { const v = 4 * K / N; dot(X(N), Y(view === 'est' ? v : Math.abs(v - PI)), '#2563eb'); }
+}
+
+function updateVs() {
+  const boxM = document.getElementById('vsMc'), boxS = document.getElementById('vsSt');
+  if (!N) {
+    document.getElementById('vsMcT').textContent = 'Monte-Carlo';
+    document.getElementById('vsMcV').textContent = 'Noch keine Punkte';
+    document.getElementById('vsStT').textContent = 'Streifen';
+    document.getElementById('vsStV').textContent = '–';
+    boxM.classList.remove('win'); boxS.classList.remove('win'); return;
+  }
+  const m = 4 * K / N, s = stimates(N, false).mid, em = Math.abs(m - PI), es = Math.abs(s - PI);
+  document.getElementById('vsMcT').textContent = `Monte-Carlo mit ${fmtInt(N)} Punkt${N === 1 ? '' : 'en'}`;
+  document.getElementById('vsMcV').textContent = `π ≈ ${fmtDec(m)}   (Abw. ${fmtErr(em)})`;
+  document.getElementById('vsStT').textContent = `Streifen mit n = ${fmtInt(N)}`;
+  document.getElementById('vsStV').textContent = `π ≈ ${fmtDec(s)}   (Abw. ${fmtErr(es)})`;
+  boxM.classList.toggle('win', em < es); boxS.classList.toggle('win', es < em);
+}
+
+/* ---------------- Start ---------------- */
+function resizeAll() { mcRedrawAll(); stDraw(); drawChart(); }
+let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(resizeAll, 120); });
+mcRedrawAll(); mcUpdate(); stUpdate();
+document.fonts && document.fonts.ready.then(resizeAll);
+})();
+</script>
+</body>
+</html>
